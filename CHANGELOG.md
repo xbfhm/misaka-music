@@ -1,5 +1,71 @@
 # 更新日志 CHANGELOG
 
+## [v4.3.0] - 2027-01-02（回归 v3.9.0 深色玻璃 UI + 单加载状态机 + 云端听歌足迹与日志控制台）
+
+### 🎨 界面恢复与融合（回到 run 40091895807 / v3.9.0 视觉）
+- 整体恢复 **v3.9.0 深色 Namida 主题**（`Theme.MikuMusic` 深色基底、`#0E1015` 表面色、樱粉动态主色）与
+  **液态玻璃彩虹胶囊导航**（`GlassNavBackground` 双层 SweepGradient 折射描边），不再使用 v4.1/v4.2 的 iOS 浅色系外观。
+- 布局、圆角、玻璃卡片、歌词页与播放页全部回到 v3.9.0 版本设计，同时保留并融合后续新增的功能：
+  - **网页版扫码登录**（weapi `unikey` + `client/login` 收 `Set-Cookie`/`body.cookie` 的 `MUSIC_U`）与 Cookie 页；
+  - 登录页新增明显的「**网页版登录（内置网页扫码 / 手机验证码）**」按钮（`btnWebLogin`），暗色玻璃样式适配；
+  - 保留内置网页登录安全白名单与失败快照回滚；
+  - 播放页/歌词页保留 `AmbientGlowView` 封面环境光与 `WaveSeekBar` 波形进度条，并修掉背景模糊层 alpha 淡入造成的视觉闪变。
+
+### 🏠 主页「两个加载动画」彻底根治 + 并发 Bug 修复
+- **根因**：
+  1. `RecommendFragment` 首次加载同时开启 `SwipeRefreshLayout` 下拉转圈、骨架屏脉冲与全屏 `ShimmerOverlayView` 扫光层（三层叠加）；
+  2. `showSkeleton(true)` 被 `onViewCreated` 与 `refresh()` 重复调用，旧 `UiFx.pulseSkeleton` 每次新建 `ObjectAnimator` 存在 `view.tag` 里且从不取消旧动画，多个动画同时改同一 View 透明度；
+  3. `onResume` 每次从播放页返回都触发全量骨架刷新；下拉刷新会先把列表清空成空白。
+- **修复**：
+  - 从首页与排行榜布局中彻底移除 `ShimmerOverlayView`，骨架屏改为深色玻璃卡容器；
+  - `UiFx.pulseSkeleton` 改用 `WeakHashMap<View, ObjectAnimator>` 管理且幂等（已在跑就不重复启动，不写 `view.tag`），停止时确保 cancel 并恢复 `alpha = 1f`；
+  - 新增**唯一状态收口 `renderState()`**：空列表首次加载只显示骨架呼吸；下拉刷新保留原列表只显示顶部一个转圈；上拉加载更多只更新底部 footer 文字；三者互斥；
+  - `generation` 代次号 + `Job` 取消：刷新取消未完成的翻页，慢的旧请求结果直接丢弃，不会覆盖新列表或造成越界；
+  - 下拉/点刷新失败时保留已有列表并给轻提示；首次空列表失败显示玻璃错误说明卡 + 「重试」按钮；
+  - 推荐曲库 `recommendPool` 改为**并发拉取 6 个随机 ACG 热门歌单**（原来 6 个请求串行相加要等好几秒），首屏明显更快且每次刷新曲池不重复；
+  - 移除 `onResume` 自动重刷，从播放页返回首页不再重新闪骨架。
+
+### 📊 网易云「听歌记录 / 听歌时长」接口接入（不只是本地统计）
+- 新增 `NeteaseApi` 云端接口层（weapi 优先、eapi 兜底；修正 `userRecord` type=1 优先取 `weekData`）：
+  - **云端累计收听时长**：`/api/content/activity/listen/data/total` → `data.totalDuration`（**秒**）；
+  - **本周 / 本月收听时长与每日分布**：`/api/content/activity/listen/data/realtime/report`（`type=week` / `month`）→
+    `listenTimeDistributionBlock.playDuration` 与 `durationDetails[].duration`（**分钟**，代码内已换算为秒），含听歌天数与周报告成就文案；
+    `data` 为空对象/`null` 时明确显示「报告暂未生成」而不是伪造 0 分钟；
+  - **今日云端已听歌曲**：`/api/content/activity/listen/data/today/song/play/rank`（兼容 `songDTOs` 的 `artists[].artistName`、根级 `picUrl`/`albumName` 字段，不再丢歌手封面）；
+  - **云端最近播放记录（最近 100 首）**：`/api/play-record/song/list` → `data.list[]`（`data` 曲目 + `playTime` 时间戳，秒/毫秒自动识别）；
+  - **周听歌排行 / 累计听歌排行**：`/api/v1/play/record`（`weekData` / `allData` 及真实 `playCount`）。
+- **「我的」页新增「网易云听歌足迹」玻璃卡**：三栏展示云端累计时长、本周云端时长、今日云端首数，附**近 7 天听歌时长圆角柱图**（`DailyBarsView`）与成就/来源摘要；5 个子请求并发执行。
+- **新页面「云端听歌记录」`CloudRecordActivity`**：三个页签「最近收听 / 本周排行 / 累计排行」，显示播放时间或播放次数，点击即播（与「本机播放历史」完全分开）。
+- **自建反代支持（可选，默认关闭）**：在「我的 → 听歌接口反代设置」可填入自建 `NeteaseCloudMusicApi` 的 `https://` 地址，
+  读取足迹与最近播放时走反代 REST 路由（`/listen/data/total`、`/listen/data/realtime/report`、`/listen/data/today/song/play/rank`、`/record/recent/song`），失败自动回退官方直连。
+  - 安全限制：强制 `https://`；弹窗明确提示「反代服务器会收到你的 Cookie，只填自己搭建或信任的地址」；留空即恢复官方直连。
+- 接口字段参考公开实现交叉核对：NeteaseCloudMusicApi 文档、`ncm-api-rs`、`Mei`、`go-musicfox`、`CurrentMusicX`、`Mimikyu`、`Halcyon` 等。
+
+### 📜 报错与运行日志反馈全面升级
+- `Logger` 重写：
+  - 分级 `DEBUG / INFO / WARN / ERROR`、监听器实时通知、内存上限 900 条；
+  - **持久化到本地**：写入内部存储 `filesDir/logs/runtime.log`（超过 768KB 自动滚动为 `runtime.old.log`），重启 App 后仍能恢复最近 160 条日志（原来只在内存、重启全丢）；
+  - **强化脱敏**：覆盖 Cookie key=value、URL 编码 `%3D`、JSON `"MUSIC_U":"..."`、`Authorization: Bearer` 等格式，分享日志不再泄露 `MUSIC_U`、`__csrf`、`encSecKey`；
+  - `error(tag, msg, tr)` 记录异常类名、message 与前 8 行关键堆栈。
+- **日志页 `LogActivity` 全新深色玻璃控制台**：支持「全部 / 报错 / 登录与同步 / 播放与接口 / 仅警告+错误」筛选，按级别彩色高亮，实时自动滚动，显示警告/错误计数；支持**一键复制、系统分享导出日志、查看/复制崩溃日志、清空**；同时保留「我的 → 运行与报错日志」直接入口与首页点品牌 5 次彩蛋入口。
+- **网络层透明反馈**：`Http` 自动记录非 2xx 状态码（含接口路径与耗时，URL query 一律剥离防泄露）、>5s 慢请求与网络异常；`NeteaseApi` 对业务非 200 记 `WARN`（扫码轮询 800/801/802 不刷屏），`parseObj` 遇到网关 502 HTML 等非 JSON 响应不再笼统报「网络异常」，而是给出真实 HTTP 状态码。
+
+### 🎧 听歌时长上报（Scrobble）链路修正
+- 修复 `App.kt` 中 `scrobbleStart(...) || ncblUploadPlv(...)` 的 **Kotlin `||` 短路 Bug**：此前 weblog 一旦成功，桌面客户端 NCBL PLV 记录永远不会发送。现在两个通道都会发送，各自独立记录成功/失败日志。
+- 结算门槛从 **5 秒提升到 30 秒**（网易云通常满 30 秒才计一次听歌时长，5 秒碎片上报基本不计入）；短于 1 分钟的歌曲按一半时长（至少 5 秒）结算。
+- NCBL PLD 的 `end` 字段不再写死 `"interrupt"`：完整播完写 `"playend"`，中途切走写 `"interrupt"`。
+- 「设置 → 听歌记录同步自检」结果不再只是一闪而过的 Toast：会把「《歌名》本周已播放 N 次 / 未上榜原因说明 / 查询失败原因」**持久显示在同步说明下方**并写入日志。
+
+### 🐛 其它深度查错与崩溃治理
+- **歌单页 `PlaylistsFragment`**：修掉 `onViewCreated` + `onResume` 连续触发两次联网拉歌单；`accountInfo` 包上 try/catch（原来裸抛异常会变成 SupervisorJob 未捕获异常直接崩溃）；本地新建/重命名/删除歌单只刷本地缓存，不再每次联网重拉全表。
+- **搜索页 `SearchFragment`**：歌曲与用户并发搜索；新增 `searchJob?.cancel()` 与代次校验（连续搜两次不会被慢的旧请求覆盖）；网络异常不再裸抛；搜索中显示单一「正在搜索…」提示。
+- **排行页 `RankFragment`**：去掉与骨架叠加的 `rankShimmer`，单指示器逻辑与首页统一；空态支持点击重试与失败原因提示；收藏榜单接口异常兜底。
+- **崩溃日志路径统一**：旧代码把 `crash.log` 写到外部 `Android/data/...`（Android 11+ 文件管理器看不到），而读取方读内部 `filesDir/crash.log`；现统一写入内部 `filesDir/crash.log`（200KB 滚动上限），崩溃页新增「一键复制堆栈」，崩溃后不再弹系统停止运行弹窗盖住详情页。
+- **生命周期与视图安全**：
+  - `PlayerActivity` / `LyricActivity` `onDestroy` 补上 `scope.cancel()`；进度 ticker 在手指拖动波形时不回写进度；
+  - `CoverBackdrop` 低版本预模糊不再写 `view.tag`，改用独立 `WeakHashMap` 记录目标 URL，并改用 `Glide.with(view)` 跟随页面销毁取消加载；
+  - `MainActivity` Cookie 失效弹窗增加 `isFinishing/isDestroyed` 判断；`MineFragment` 用 `viewLifecycleOwner.lifecycleScope` 防止 Fragment 视图销毁后访问已失效 binding。
+
 ## [v4.2.0] - 2027-01-02（扫码登录双通道加固 + 通透玻璃播放 UI + 深度查错）
 
 ### 🔐 扫码登录：网页版二维码 → 直接拿到登录 Cookie
