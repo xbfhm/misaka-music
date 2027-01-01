@@ -17,16 +17,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # ---- 拉取 v4.3.0 完整干净源码包并解压到 proj/ ----
-      # (不再叠加旧 zip 的覆盖层, 保证被删除的旧资源不会残留; 构建成功后 bot 会回写仓库 misakamusic.zip)
+      # ---- 解压仓库根目录 misakamusic.zip 到 proj/ (纯仓库源码, 不依赖外部临时链接) ----
       - name: Extract project zip
         run: |
           set -e
-          rm -rf proj
           mkdir -p proj
-          curl -fsSL --retry 3 --max-time 180 -o /tmp/misakamusic-src.zip "https://envs.sh/aBocyehy.zip"
-          echo "1e0313a30b1664d15de21fa48121d192362761cd6d1a53c46e92e23248f1f5cc  /tmp/misakamusic-src.zip" | sha256sum -c -
-          unzip -q -o /tmp/misakamusic-src.zip -d proj
+          ZIP=""
+          for f in misakamusic.zip misakamusic.Zip misakamusic.ZIP *.zip *.Zip *.ZIP; do
+            if [ -f "$f" ]; then ZIP="$f"; break; fi
+          done
+          if [ -n "$ZIP" ]; then
+            echo "解压仓库源码包: $ZIP"
+            unzip -q -o "$ZIP" -d proj
+          else
+            echo "根目录没有 zip，直接把仓库作为工程"
+            cp -r . proj 2>/dev/null || true
+            rm -rf proj/proj proj/.git proj/source proj/out
+          fi
           if [ ! -f proj/settings.gradle ]; then
             SETTINGS=$(find proj -maxdepth 3 -name settings.gradle -print -quit 2>/dev/null || true)
             if [ -n "$SETTINGS" ]; then
@@ -37,7 +44,6 @@ jobs:
           test -f proj/settings.gradle
           test -f proj/app/build.gradle
           echo "源码就绪, Kotlin 文件数: $(find proj -name '*.kt' | wc -l)"
-          pwd
           ls -la proj
           echo "PROJECT_DIR=$(pwd)/proj" >> $GITHUB_ENV
           VER=$(grep -oE 'versionName\s+"[^"]+"' "proj/app/build.gradle" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
