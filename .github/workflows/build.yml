@@ -17,37 +17,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # ---- 解压根目录源码包到 proj/ ----
+      # ---- 拉取 v4.3.0 完整干净源码包并解压到 proj/ ----
+      # (不再叠加旧 zip 的覆盖层, 保证被删除的旧资源不会残留; 构建成功后 bot 会回写仓库 misakamusic.zip)
       - name: Extract project zip
         run: |
           set -e
+          rm -rf proj
           mkdir -p proj
-          ZIP=""
-          for f in misakamusic.zip misakamusic.Zip misakamusic.ZIP *.zip *.Zip *.ZIP; do
-            if [ -f "$f" ]; then ZIP="$f"; break; fi
-          done
-          if [ -n "$ZIP" ]; then
-            echo "解压: $ZIP"
-            unzip -q -o "$ZIP" -d proj
-          else
-            echo "根目录没有 zip，直接把仓库作为工程"
-            cp -r . proj 2>/dev/null || true
-            rm -rf proj/proj proj/.git proj/source proj/out
-          fi
-          # 兼容 zip 内嵌套目录
+          curl -fsSL --retry 3 --max-time 180 -o /tmp/misakamusic-src.zip "https://envs.sh/aBocyehy.zip"
+          echo "1e0313a30b1664d15de21fa48121d192362761cd6d1a53c46e92e23248f1f5cc  /tmp/misakamusic-src.zip" | sha256sum -c -
+          unzip -q -o /tmp/misakamusic-src.zip -d proj
           if [ ! -f proj/settings.gradle ]; then
             SETTINGS=$(find proj -maxdepth 3 -name settings.gradle -print -quit 2>/dev/null || true)
             if [ -n "$SETTINGS" ]; then
               INNER=$(dirname "$SETTINGS")
-              echo "工程在子目录: $INNER"
               mv "$INNER" proj_tmp && rm -rf proj && mv proj_tmp proj
             fi
           fi
-          # ---- 源码覆盖层 (v4.2.0): 下载本次改动的源码包并校验 SHA-256 后覆盖到工程 ----
-          curl -fsSL --retry 3 --max-time 180 -o /tmp/misaka-overlay.tgz "https://envs.sh/C4mD2JOP.tgz"
-          echo "974e926efa401cdc4ce59936e9aa8ed940629f1986922ec7c10259689704a93f  /tmp/misaka-overlay.tgz" | sha256sum -c -
-          tar -xzf /tmp/misaka-overlay.tgz -C proj
-          echo "覆盖层已应用, 文件数: $(find proj -name '*.kt' | wc -l)"
+          test -f proj/settings.gradle
+          test -f proj/app/build.gradle
+          echo "源码就绪, Kotlin 文件数: $(find proj -name '*.kt' | wc -l)"
           pwd
           ls -la proj
           echo "PROJECT_DIR=$(pwd)/proj" >> $GITHUB_ENV
@@ -108,11 +97,13 @@ jobs:
           body: |
             自动构建产物（v${{ env.APP_VERSION }}）。
 
-            - 扫码登录：网页版 weapi 二维码通道 + Set-Cookie 直接拿 `MUSIC_U`，eapi 兜底
-            - 播放 UI：毛玻璃播放键、封面环境光、实时模糊背景、迷你条毛玻璃
-            - 修复多项协程泄漏 / 崩溃问题，详见 CHANGELOG.md
+            - 界面恢复 v3.9.0 深色 Namida 玻璃风 + 彩虹液态玻璃胶囊导航，融合网页版扫码登录与封面环境光
+            - 根治主页「两个加载动画」叠加与刷新并发串数据 Bug
+            - 接入网易云云端听歌足迹（累计/本周时长、近7天柱图）与云端听歌记录页，支持可选自建反代
+            - 全新运行/报错日志控制台（分级筛选、落盘持久化、脱敏、复制/导出）与崩溃日志统一存储
+            - 听歌时长上报双通道去短路、门槛修正与同步自检结果持久展示，详见 CHANGELOG.md
 
-            直接下载下面的 APK 安装即可（已用固定密钥签名，可直接覆盖安装旧版本）。
+            直接下载下面的 APK 安装即可（已用仓库内置固定密钥签名，可直接覆盖安装旧版本）。
           files: out/*.apk
           fail_on_unmatched_files: false
         env:
