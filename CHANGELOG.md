@@ -1,5 +1,151 @@
 # 更新日志 CHANGELOG
 
+## [v4.2.0] - 2027-01-02（扫码登录双通道加固 + 通透玻璃播放 UI + 深度查错）
+
+### 🔐 扫码登录：网页版二维码 → 直接拿到登录 Cookie
+- **首选网页 weapi 加密通道**：
+  - 申请 unikey：`POST https://music.163.com/weapi/login/qrcode/unikey`（`{"type":1,"noCheckToken":true}`），
+    二维码内容为 `https://music.163.com/login?codekey=<unikey>`，与电脑网页版 `music.163.com` 登录二维码同源；
+    手机「网易云音乐」App 扫码并确认后，登录的就是**网页版**。
+  - 轮询：`POST https://music.163.com/weapi/login/qrcode/client/login`（`type=1` + `key`），
+    `code=803` 时**同时从 `Set-Cookie` 响应头和响应体 `cookie` 字段收集 `MUSIC_U`**；
+  - v4.1.0 使用的明文 `GET /api/login/qrcode/unikey` 降级为回退，再失败才用 eapi 客户端通道（`type=3` / `type=1`）兜底；
+    修复上一版 weapi 请求把加密参数当普通表单发送的问题（正确字段为 `params` + `encSecKey`）。
+- **登录态校验双通道**：`accountState` 同时走 weapi（网页口径 `os=osx`）与 eapi（App 口径），
+  任一通道返回有效 `profile` 即视为已登录；只有两条通道都明确返回无 `profile` 才判定失效，网络异常一律按「离线」处理。
+- **`afterLogin` 不再清空本地 Cookie**：校验失败/离线时保留原登录态，离线自动退避重试 3 次，
+  成功后才写入昵称/头像/UID；修复「网络抖一下就被登出」。
+- **Cookie 解析与会话快照**：
+  - `Session.parseCookiePairs` 支持多行 Cookie、引号值、`Cookie:` / `Set-Cookie:` 前缀，自动过滤 `Path / Domain / Expires / HttpOnly / SameSite` 等属性；
+  - `Session` 全方法加锁；新增 `snapshot()` / `restore()` / `putAll()`，扫码失败（INVALID）或手动导入失败/离线时**自动回滚**，不会留下半截 Cookie 污染登录态；
+  - `clearLogin()` 只清除登录凭据（`MUSIC_U / MUSIC_A / __csrf / NMTID`）+ 用户资料 + WebView Cookie，保留设备匿名 Cookie。
+- **扫码页修复与体验**：
+  - 修复「切到 Cookie 页签后切回扫码页，轮询和倒计时不再启动」的 Bug；
+  - 新增「二维码已扫描，请在手机上确认」「正在登录…」状态提示与有效期倒计时；
+  - 二维码过期（800）自动换新；扫码接口失败给出刷新按钮，不再死循环。
+- **内置网页登录 WebView 加固**：
+  - 仅允许 `https` 且域名属于 `music.163.com / 163.com / 126.net / 127.net / netease.com`，其它链接拦截；
+  - 登录成功后先快照校验，成功才写入并返回；失效则恢复快照 + 清理 WebView Cookie + 重新打开登录页；
+  - 离线时收起遮罩并进入 8 秒冷却后再轮询，避免频繁打接口。
+
+### 🧊 通透质感 / 实时模糊播放 UI（Liquid Glass · Glassmorphism）
+- **新自绘播放键 `PlayPauseButton`**：Canvas 绘制渐变毛玻璃球体 + 顶部高光弧 + 描边，
+  播放中带呼吸声波环；播放↔暂停图标形变交叉淡出；加载缓冲时显示旋转弧；按下回弹，颜色跟随封面动态主题色。
+- **新 `AmbientGlowView` 环境光**：读取封面主/辅色，生成三团柔和光晕缓慢呼吸流动（16 秒循环），
+  仅在「正在播放 + 页面处于前台」时运行，暂停或退后台自动停止省电。
+- **新 `CoverBackdrop` 背景模糊**：
+  - Android 12+（API 31）使用 `RenderEffect.createBlurEffect` 对播放页/歌词页背景做**实时高斯模糊（40dp）**；
+  - 低版本自动改用 Glide 缩采样 + `BlurUtil` 预模糊位图，并校验 view tag 防止列表复用串图；
+  - 主页迷你播放条背景取当前封面模糊图 + 半透明遮罩，文字统一白色，保证可读性。
+- **波形进度条重写**：拖动时显示时间气泡 + 播放头光点 + 邻近波形柱抬升；进度时钟轻触感反馈；
+  修复后台 ticker 与手指拖动互相抢进度的问题（`isDragging` 守卫，ticker 改为 300ms）。
+- **迷你播放条与导航**：换歌时才刷新封面与模糊背景（避免每帧重复加载）；播放状态变化才切换图标并轻弹一下；
+  底部导航选中项 1.12x 弹性放大 + 主色指示小圆点 + 标签高亮。
+
+### 🐛 深度查错与代码审查
+- **BackgroundHost**：
+  - 修复动画 `AnimatorSet` 写入 `image.tag` 覆盖封面请求 TAG，导致错图/图片不显示的问题；改用独立的 `WeakHashMap` 保存动画并在 View detach 时取消，杜绝动画泄漏；
+  - 修复同一封面并发加载时只有一个宿主收到回调的问题（挂起等待列表，加载完成后通知所有宿主）。
+- **Fragment 生命周期**：歌单 / 排行 / 推荐 / 搜索 / 我的 页协程改为可重建 scope 并在 `onDestroyView` 取消；IO 线程一律使用 `applicationContext`，回调增加 `_binding ?: return` 守卫，解决退出页面后空指针崩溃。
+- **Activity 协程泄漏**：播放页 / 歌词页 / 主页 / 设置 / 歌单页 / 用户页 / 添加到歌单弹窗 补齐 `scope.cancel()` 与 `isFinishing / isDestroyed` 守卫，
+  避免页面关闭后弹 Toast / 弹窗 / 操作已销毁视图导致 `BadTokenException` 或空指针。
+- **版本号**：`4.2.0` / `versionCode 18`（固定签名，可直接覆盖安装）。
+
+## [v4.1.0] - 2026-11-15（扫码登录打通「网页版 → Cookie」+ 全 App iOS 风格重构）
+
+### 🔳 扫码登录：真正走网易云「网页版」通道
+
+这次把「扫码」这一条路彻底接通了，流程和电脑上打开 `music.163.com` 登录完全一致：
+
+1. App 向 **网页版登录接口** 申请 unikey：
+   `GET https://music.163.com/api/login/qrcode/unikey?type=1`
+2. 生成的就是**网页版登录二维码**（内容 `https://music.163.com/login?codekey=<unikey>`）；
+3. 手机「网易云音乐」App 扫码 → 手机上点「确认登录」→ 登录的是**网页版**；
+4. 轮询 `.../qrcode/client/login?key=...&type=1` 到 `code=803` 时，
+   **从响应头 `Set-Cookie` 里收下 `MUSIC_U`**（旧版只解析 body，把 Set-Cookie 丢了，
+   所以表现是「扫码成功但登录失败」）；
+5. 收下后把浏览器身份字段归一化成本机 App 设备字段，再用 eapi 拉一次账号资料校验，
+   通过即完成 Cookie 登录。
+
+配套改进：
+
+- 网页 unikey 失败自动重试 3 次，尽量不退回手机客户端通道（`type=3` 不是网页版）；
+- 二维码过期（800）自动换一张，不用手动点；
+- 有效期倒计时按网页版 240s 处理；
+- 保留「改用网页版登录页」入口：内置 `music.163.com/login` WebView，
+  扫码 / 手机号 / 邮箱密码都能登，登录后依旧自动抓 Cookie；
+- 二维码可以「保存到相册」，只有一部手机时用网易云「扫一扫 › 相册」识别即可。
+
+### 🍎 全 App 视觉重构：iPhone / Apple HIG 设计系统
+
+- **一套设计令牌**：新增 `ios_*` 颜色、`dimen` 字阶/间距/圆角，全部页面统一引用；
+- **自动深浅色**：`values` / `values-night` 双资源，跟随系统切换；
+  浅色为 `#F2F2F7` 分组背景 + 白色实底卡片，深色为纯黑 + `#1C1C1E` 卡片；
+- **低饱和主色**：默认改为 `#C9516A`，封面动态取色也做了饱和度上限（≤0.62），不再刷出荧光色；
+- **磨砂毛玻璃**：导航栏 / 标签栏 / 迷你播放条 / 登录面板使用半透明玻璃层 +
+  顶部高光 + 左上柔光（透镜感）+ 0.5dp 发丝高光边，克制、不夸张；
+- **内容区实底**：卡片、设置分组、列表都改成实底 + 发丝边，保证文字对比度；
+- **iOS 控件**：全宽标签栏（图标 + 10sp 文字，选中主色）、居中标题导航栏、
+  分段控件（白色滑块 / 深色 `#636366` 滑块）、50dp 主按钮、圆角输入框、
+  细轨滑杆、22dp 圆角弹窗、圆角弹出菜单；
+- **页面重排**：登录页、主页、歌单、搜索、排行、我的、播放页、网页登录页全部按
+  「大标题 + 分组卡片」重排；播放页播放键改为实心主色圆 + 白色图标；
+- **系统栏**：浅色模式深色图标、深色模式浅色图标；播放页/歌词页固定白色图标；
+- 顺手修掉了浅色模式下会「白字白底」的写死颜色（歌单/搜索/输入框）。
+
+### 🛠 其他
+
+- 版本号 `4.1.0` / `versionCode 17`（固定签名，可直接覆盖安装）；
+- 所有旧控件 id 保持不变，功能一个没少。
+
+
+## [v4.0.0] - 2026-11-08（内置网易云网页登录 + 全项目安全审查）
+
+### 🌐 登录方式重做：内置网易云官方网页版登录（默认，推荐）
+
+以前只有「App 自己申请 unikey 画二维码」和「手动粘贴 Cookie」两条路，前者拿不到 key 就废了。
+现在登录页第一屏就是 **「🌐 打开网易云网页登录（推荐）」**：
+
+- App 内用 WebView 直接加载网易云**官方网页登录页**
+  `https://music.163.com/login?targetUrl=...`；
+- 页面里 **扫码 / 手机号验证码 / 邮箱密码** 三种方式都能用，风控和二维码都是官方自己的；
+- 登录完成后自动轮询 WebView 的 `CookieManager`，一出现 `MUSIC_U` 就收下，
+  再用 `eapi` 校验一次账号资料 → 校验通过自动返回主页，**全程不需要复制粘贴**；
+- 顶部「已完成」按钮可以手动催一次检测（自动检测偶发失败时用）；
+- 网页 cookie 里的 `os / appver / channel / deviceId` 是浏览器身份，
+  并入会话时会被强制换成本机 App 的设备字段，避免 eapi 被判定「异常客户端」。
+
+### 🔳 内置二维码也修好了
+
+- 优先走**网页通道** `GET music.163.com/api/login/qrcode/unikey?type=1` + 
+  `/api/login/qrcode/client/login?key=...&type=1`（和网页登录页同源，不需要 eapi 加密，最稳），
+  失败再回退原来的 eapi `type=3 / type=1`；
+- 扫码成功后同样会把设备身份字段归一化。
+
+### 🔒 安全审查（本轮重点）
+
+- **Cookie 加密落盘**：新增 `SessionCrypto`（Android Keystore + AES-256-GCM），
+  `MUSIC_U` 不再明文写 SharedPreferences；旧版本的明文数据首启自动迁移并删除明文键；
+  任何一步失败都自动回退明文，不会因为加密掉登录。
+- **关闭备份导出**：`allowBackup=false` + `fullBackupContent=false`，`adb backup` / 云备份拿不到登录态。
+- **强制 HTTPS + 只信系统证书**：`network_security_config.xml`，
+  `usesCleartextTraffic=false`；仅网易云图片 CDN `*.music.126.net` 允许 http（历史图片 URL）。
+- **WebView 加固**：不注入 JS 桥接、禁 `file://` 与 `content://`、禁混合内容、禁多窗口、
+  关闭 WebView 远程调试、只允许在网易云官方域名内跳转（其它域名直接拦截）。
+- **退出登录**：同时清空 WebView CookieStore，避免下次打开网页登录直接复用旧会话。
+- **日志打码**：`Logger` 统一把 `MUSIC_U / MUSIC_A / __csrf / SESSDATA / token` 替换成 `abcd***`。
+- **签名口令支持环境变量**：`MISAKA_STORE_PASS` / `MISAKA_KEY_PASS` / `MISAKA_KEY_ALIAS`，换密钥不必改源码。
+
+### 📖 关于页 / README
+
+- 关于页新增 **「安全与隐私」** 卡片，写明凭据怎么存、备份怎么关、WebView 怎么限制；
+- 关于页介绍重写，把三种登录方式和新功能列清楚；
+- README 新增「安全与隐私」章节与安装包校验说明。
+
+### 🐛 其它
+
+- `versionCode 16 / versionName 4.0.0`。
+
 ## [v3.9.1] - 2026-10-24（修复: 部分 ROM 上启动闪退）
 
 ### 🐛 紧急修复
