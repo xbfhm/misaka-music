@@ -1,0 +1,138 @@
+name: Build MisakaMusic APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ---- 解压仓库根目录 misakamusic.zip 到 proj/ (纯仓库源码, 不依赖外部临时链接) ----
+      - name: Extract project zip
+        run: |
+          set -e
+          mkdir -p proj
+          ZIP=""
+          for f in misakamusic.zip misakamusic.Zip misakamusic.ZIP *.zip *.Zip *.ZIP; do
+            if [ -f "$f" ]; then ZIP="$f"; break; fi
+          done
+          if [ -n "$ZIP" ]; then
+            echo "解压仓库源码包: $ZIP"
+            unzip -q -o "$ZIP" -d proj
+          else
+            echo "根目录没有 zip，直接把仓库作为工程"
+            cp -r . proj 2>/dev/null || true
+            rm -rf proj/proj proj/.git proj/source proj/out
+          fi
+          if [ ! -f proj/settings.gradle ]; then
+            SETTINGS=$(find proj -maxdepth 3 -name settings.gradle -print -quit 2>/dev/null || true)
+            if [ -n "$SETTINGS" ]; then
+              INNER=$(dirname "$SETTINGS")
+              mv "$INNER" proj_tmp && rm -rf proj && mv proj_tmp proj
+            fi
+          fi
+          test -f proj/settings.gradle
+          test -f proj/app/build.gradle
+          echo "源码就绪, Kotlin 文件数: $(find proj -name '*.kt' | wc -l)"
+          ls -la proj
+          echo "PROJECT_DIR=$(pwd)/proj" >> $GITHUB_ENV
+          VER=$(grep -oE 'versionName\s+"[^"]+"' "proj/app/build.gradle" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "APP_VERSION=${VER:-dev}" >> $GITHUB_ENV
+          echo "版本: ${VER:-dev}"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Build debug APK
+        id: build
+        run: |
+          set -o pipefail
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log
+
+      # 失败时把构建日志推到 ci-log 分支, 方便直接查看真正的报错
+      - name: Publish build log (on failure)
+        if: failure()
+        run: |
+          set -e
+          tail -c 80000 build.log > ci-log.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-log
+          git add -f ci-log.txt
+          git commit -m "ci: build log [skip ci]" || true
+          git push -f origin ci-log
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp "$PROJECT_DIR"/app/build/outputs/apk/debug/*.apk "out/MisakaMusic_${APP_VERSION}.apk"
+          ls -la out
+
+      - name: Upload APK (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: misakamusic-apk
+          path: out/*.apk
+          overwrite: true
+
+      # ---- 发布到 Releases: 免登录直接下载 ----
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: MisakaMusic v${{ env.APP_VERSION }}
+          body: |
+            MisakaMusic v4.4.0 自动云端构建产物（签名与旧版一致，可直接覆盖安装）。
+
+            ### 本次更新亮点
+            - **简洁毛玻璃播放器**：借鉴网易云官方黑胶页与歌词页，深色模糊封面氛围 + 旋转黑胶唱片/居中歌词双舞台（点击唱片或左右滑动切换），精简五键控制栏与进度条圆点滑杆。
+            - **毛玻璃质感统一**：歌词居中双语高亮（支持双语/纯原文/纯翻译切换）、进度下方居中音质胶囊与毛玻璃音质弹窗（显示真实下发码率）、队列/定时/加歌单弹窗全部玻璃化。
+            - **补齐功能**：新增单曲循环、播放队列弹窗（跳播/删除）、“下一首播放”、红心一键喜欢；歌单页改网易云序号列表并支持失败点击重试；迷你条改环形进度胶囊；修复后台切回播放页不刷新与切音质误自动播放。
+            - **根治听歌时长同步失效**：修复 NCBL multipart 多一个 CRLF 导致魔数错位被服务端静默丢弃的根因；压缩升级为标准 zstd（已通过解压字节比对）；播放中每满 30 秒增量上报时长并失败自动重试；修正 weblog 域名/Cookie/UA 身份不一致；同步自检改查云端最近播放与本周排行，不再用历史总榜误报。
+
+            直接下载下面的 `MisakaMusic_4.4.0.apk` 安装即可。
+          files: out/*.apk
+          fail_on_unmatched_files: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---- 构建成功后把含覆盖层的工程重新打包回根目录 misakamusic.zip 并提交 ----
+      - name: Sync source zip back to repo
+        if: success()
+        run: |
+          set -e
+          cd "$PROJECT_DIR"
+          rm -rf build .gradle app/build local.properties .idea
+          rm -f ../misakamusic.zip
+          zip -r -q ../misakamusic.zip . -x "*.gradle/*" "build/*" "app/build/*" "local.properties" ".idea/*"
+          cd ..
+          cp proj/CHANGELOG.md CHANGELOG.md
+          cp proj/README.md README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add misakamusic.zip CHANGELOG.md README.md
+          if git diff --cached --quiet; then
+            echo "没有需要提交的改动"
+          else
+            git commit -m "chore(v${APP_VERSION}): 同步源码包 misakamusic.zip [skip ci]"
+            git push origin HEAD:main
+          fi
