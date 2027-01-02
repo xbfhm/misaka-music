@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:paddingStart="12dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="10dp">
 
     <FrameLayout
         android:id="@+id/pillBox"
@@ -17,8 +17,10 @@
             android:id="@+id/bgMiniBlur"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:alpha="0.30"
-            android:scaleType="centerCrop" />
+            android:alpha="0.24"
+            android:scaleType="centerCrop"
+            android:scaleX="1.25"
+            android:scaleY="1.25" />
 
         <LinearLayout
             android:layout_width="match_parent"

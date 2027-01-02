@@ -9,15 +9,19 @@ import androidx.recyclerview.widget.RecyclerView
 import com.xbfhm.misakamusic.model.LyricLine
 
 /**
- * 内嵌歌词列表 (网易云歌词页样式):
+ * 内嵌歌词列表:
  * 居中排列 + 当前行白色加粗大字 + 下方较小翻译 + 上下半透明灰阶。
- * translationMode: 0=双语, 1=仅原文, 2=仅翻译 (无翻译行回退原文但变暗)。
+ * 若设置 onStageTap: 单击歌词切回唱片舞台, 长按该行跳转到该句。
+ * translationMode: 0=双语, 1=仅原文, 2=仅翻译。
  */
 class LyricStageAdapter(
     private val lines: MutableList<LyricLine>,
     private val onSeek: (LyricLine) -> Unit,
     private val onLongPress: () -> Unit
 ) : RecyclerView.Adapter<LyricStageAdapter.VH>() {
+
+    /** 设置后: 单击任意歌词切回唱片舞台; 长按该行才执行 onSeek 跳句 */
+    var onStageTap: (() -> Unit)? = null
 
     var currentIndex: Int = -1
     var translationMode: Int = 0
@@ -27,12 +31,12 @@ class LyricStageAdapter(
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(8, (12 * resources.displayMetrics.density).toInt(), 8, (12 * resources.displayMetrics.density).toInt())
+            setPadding((16 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (16 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt())
         }
         val main = TextView(ctx).apply {
             gravity = Gravity.CENTER
             textSize = 16f
-            setTextColor(android.graphics.Color.parseColor("#7AFFFFFF"))
+            setTextColor(android.graphics.Color.parseColor("#6EFFFFFF"))
             setLineSpacing(4f, 1.0f)
         }
         val trans = TextView(ctx).apply {
@@ -53,16 +57,16 @@ class LyricStageAdapter(
         val line = lines[position]
         val cur = position == currentIndex
         holder.main.textSize = when {
-            translationMode == 2 -> if (cur) 19f else 16f
-            cur -> 18f
-            else -> 15.5f
+            translationMode == 2 -> if (cur) 22f else 17f
+            cur -> 21f
+            else -> 17f
         }
         holder.main.setTypeface(Typeface.DEFAULT, if (cur) Typeface.BOLD else Typeface.NORMAL)
         holder.main.setTextColor(
             when {
                 cur -> android.graphics.Color.WHITE
                 translationMode == 2 && line.translation.isBlank() -> android.graphics.Color.parseColor("#4DFFFFFF")
-                else -> android.graphics.Color.parseColor("#7AFFFFFF")
+                else -> android.graphics.Color.parseColor("#6EFFFFFF")
             }
         )
 
@@ -80,7 +84,8 @@ class LyricStageAdapter(
                 if (line.translation.isNotBlank()) {
                     holder.trans.visibility = android.view.View.VISIBLE
                     holder.trans.text = line.translation
-                    holder.trans.setTextColor(if (cur) android.graphics.Color.parseColor("#D9FFFFFF") else android.graphics.Color.parseColor("#66FFFFFF"))
+                    holder.trans.textSize = if (cur) 14f else 12.5f
+                    holder.trans.setTextColor(if (cur) android.graphics.Color.parseColor("#D9FFFFFF") else android.graphics.Color.parseColor("#4DFFFFFF"))
                 } else {
                     holder.trans.visibility = android.view.View.GONE
                 }
@@ -88,9 +93,12 @@ class LyricStageAdapter(
         }
 
         holder.row.alpha = if (cur) 1f else 0.88f
-        holder.row.setOnClickListener { onSeek(line) }
+        holder.row.setOnClickListener {
+            val cb = onStageTap
+            if (cb != null) cb() else onSeek(line)
+        }
         holder.row.setOnLongClickListener {
-            onLongPress()
+            if (onStageTap != null) onSeek(line) else onLongPress()
             true
         }
     }

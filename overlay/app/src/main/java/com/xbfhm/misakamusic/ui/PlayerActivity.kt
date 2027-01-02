@@ -37,12 +37,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 简洁毛玻璃播放器 (参考网易云黑胶播放页 + 歌词页 + Apple 极简控制):
- * - 深色实时模糊封面背景 + 低透明环境光晕;
- * - 中部双舞台互斥切换: 旋转黑胶唱片  <->  居中双语滚动歌词 (支持原文/双语/纯翻译);
- * - 进度条下方居中毛玻璃音质胶囊 (点击弹出毛玻璃音质面板, 实时显示实际码率);
- * - 五键极简控制 (循环四模式 / 上一首 / 白圆播放暂停 / 下一首 / 队列弹窗);
- * - 红心一键喜欢 (不再弹多余选项框), 底部三枚轻玻璃胶囊收纳歌词模式与更多操作。
+ * 简洁毛玻璃播放器:
+ * - 深色高斯模糊封面背景 + 低透明环境光晕;
+ * - 中部双舞台交叉缩放淡入淡出切换: 旋转黑胶唱片 <-> 居中歌词 (支持原文/双语/纯翻译);
+ * - 舞台手势: 点唱片舞台看歌词, 点歌词回唱片, 长按歌词跳转到该句, 左右滑动也可切换;
+ * - 歌词上下用纯黑透明渐隐遮罩平滑衔接上下区域, 无生硬灰条;
+ * - 精简按钮: 去掉「看歌词」胶囊与顶部/信息区冗余图标, 底部只保留一颗毛玻璃「更多」胶囊。
  */
 class PlayerActivity : BaseActivity() {
 
@@ -107,6 +107,7 @@ class PlayerActivity : BaseActivity() {
             },
             onLongPress = { showLyricCalibrate() }
         )
+        lyricAdapter.onStageTap = { setLyricStage(false) }
         lyricLm = LinearLayoutManager(this)
         binding.rvLyric.layoutManager = lyricLm
         binding.rvLyric.adapter = lyricAdapter
@@ -125,7 +126,6 @@ class PlayerActivity : BaseActivity() {
         }
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnTimer.setOnClickListener { TimerDialogs.show(this) }
         binding.btnQuality.setOnClickListener {
             QualityDialogs.show(this) { renderQuality() }
         }
@@ -142,20 +142,11 @@ class PlayerActivity : BaseActivity() {
         }
         binding.btnQueue.setOnClickListener { QueueDialog.show(this) }
         binding.btnFav.setOnClickListener { onFavClick() }
-        binding.btnAddPlaylist.setOnClickListener {
-            PlayerEngine.currentSong()?.let { PlaylistPicker.show(this, it) }
-        }
 
-        binding.btnToggleLyric.setOnClickListener { setLyricStage(!showingLyrics) }
-        binding.vinylBox.setOnClickListener { setLyricStage(true) }
-        binding.btnLyricMode.setOnClickListener {
-            lyricMode = (lyricMode + 1) % 3
-            getSharedPreferences("player_prefs", MODE_PRIVATE).edit().putInt("lyric_mode", lyricMode).apply()
-            lyricAdapter.translationMode = lyricMode
-            lyricAdapter.notifyDataSetChanged()
-            updateLyricModeLabel()
-            setLyricStage(true)
-        }
+        // 舞台切换: 点唱片舞台任意位置进歌词; 点歌词(歌词行由 adapter 回调 / 空白处由 RecyclerView 回调)回唱片
+        binding.coverStage.setOnClickListener { setLyricStage(true) }
+        binding.rvLyric.setOnClickListener { setLyricStage(false) }
+        binding.lyricStage.setOnClickListener { setLyricStage(false) }
         binding.btnMore.setOnClickListener { showMoreMenu() }
 
         // 黑胶舞台左右滑动切换歌词 (网易云手势习惯)
@@ -176,7 +167,6 @@ class PlayerActivity : BaseActivity() {
         }
 
         updateModeIcon()
-        updateLyricModeLabel()
         renderSong(PlayerEngine.currentSong())
         updatePlayBtn()
         ensureLikedLoaded()
@@ -249,24 +239,56 @@ class PlayerActivity : BaseActivity() {
     private fun setLyricStage(show: Boolean, animate: Boolean = true) {
         if (showingLyrics == show && animate) return
         showingLyrics = show
-        binding.btnToggleLyric.text = if (show) "看唱片" else "看歌词"
+        val inView = if (show) binding.lyricStage else binding.coverStage
+        val outView = if (show) binding.coverStage else binding.lyricStage
         if (!animate) {
-            binding.coverStage.visibility = if (show) View.GONE else View.VISIBLE
-            binding.lyricStage.visibility = if (show) View.VISIBLE else View.GONE
-            binding.coverStage.alpha = 1f
-            binding.lyricStage.alpha = 1f
+            outView.visibility = View.GONE
+            outView.alpha = 1f
+            outView.scaleX = 1f
+            outView.scaleY = 1f
+            outView.translationY = 0f
+            inView.visibility = View.VISIBLE
+            inView.alpha = 1f
+            inView.scaleX = 1f
+            inView.scaleY = 1f
+            inView.translationY = 0f
+            binding.bgCover.animate().alpha(0.42f).setDuration(1).start()
         } else {
-            val inView = if (show) binding.lyricStage else binding.coverStage
-            val outView = if (show) binding.coverStage else binding.lyricStage
+            // 舞台交叉过渡: 唱片缩小淡出 + 歌词上浮放大淡入 (反向同理), 不再生硬闪切
             outView.animate().cancel()
             inView.animate().cancel()
-            outView.animate().alpha(0f).setDuration(160).withEndAction {
-                outView.visibility = View.GONE
-                outView.alpha = 1f
-            }.start()
+            outView.animate()
+                .alpha(0f)
+                .scaleX(if (show) 0.86f else 1.05f)
+                .scaleY(if (show) 0.86f else 1.05f)
+                .translationY(if (show) -28.dpFloat() else 24.dpFloat())
+                .setDuration(260L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.4f))
+                .withEndAction {
+                    outView.visibility = View.GONE
+                    outView.scaleX = 1f
+                    outView.scaleY = 1f
+                    outView.translationY = 0f
+                    outView.alpha = 1f
+                }
+                .start()
+
             inView.visibility = View.VISIBLE
             inView.alpha = 0f
-            inView.animate().alpha(1f).setDuration(200).start()
+            inView.scaleX = if (show) 1.05f else 0.88f
+            inView.scaleY = if (show) 1.05f else 0.88f
+            inView.translationY = if (show) 36.dpFloat() else -20.dpFloat()
+            inView.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setDuration(420L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f))
+                .start()
+
+            // 歌词舞台背景略压暗一点聚焦歌词, 切回唱片恢复通透模糊
+            binding.bgCover.animate().alpha(if (show) 0.26f else 0.42f).setDuration(360L).start()
         }
         if (show) {
             needInitialLyricCenter = true
@@ -274,6 +296,8 @@ class PlayerActivity : BaseActivity() {
         }
         syncVinylAnim()
     }
+
+    private fun Number.dpFloat(): Float = this.toFloat() * resources.displayMetrics.density
 
     private fun syncVinylAnim() {
         val shouldRun = resumed && !showingLyrics && PlayerEngine.isPlaying()
@@ -354,12 +378,10 @@ class PlayerActivity : BaseActivity() {
         binding.btnMode.setImageResource(icon)
     }
 
-    private fun updateLyricModeLabel() {
-        binding.btnLyricMode.text = when (lyricMode) {
-            1 -> "纯原文"
-            2 -> "纯翻译"
-            else -> "双语歌词"
-        }
+    private fun lyricModeText(): String = when (lyricMode) {
+        1 -> "纯原文"
+        2 -> "纯翻译"
+        else -> "双语歌词"
     }
 
     private fun updateTimerLabel() {
@@ -413,17 +435,34 @@ class PlayerActivity : BaseActivity() {
     // ---------------- 更多菜单 (毛玻璃) ----------------
 
     private fun showMoreMenu() {
+        val timerItem = if (PlayerEngine.hasSleepTimer()) "定时关闭（${PlayerEngine.sleepLabel()}）" else "定时关闭"
         GlassDialogs.options(
             this,
             "更多",
-            listOf("歌曲详情", getString(R.string.quality_verify), "定时关闭", "歌词偏移校准"),
+            listOf(
+                "歌词模式：${lyricModeText()}",
+                "加入歌单",
+                timerItem,
+                getString(R.string.quality_verify),
+                "歌词偏移校准",
+                "歌曲详情"
+            ),
             subtitle = PlayerEngine.currentSong()?.name
         ) { idx ->
             when (idx) {
-                0 -> showSongDetail()
-                1 -> QualityDialogs.verify(this)
+                0 -> {
+                    lyricMode = (lyricMode + 1) % 3
+                    getSharedPreferences("player_prefs", MODE_PRIVATE).edit().putInt("lyric_mode", lyricMode).apply()
+                    lyricAdapter.translationMode = lyricMode
+                    lyricAdapter.notifyDataSetChanged()
+                    toast("歌词模式：${lyricModeText()}")
+                    if (!showingLyrics) setLyricStage(true)
+                }
+                1 -> PlayerEngine.currentSong()?.let { PlaylistPicker.show(this, it) }
                 2 -> TimerDialogs.show(this)
-                3 -> showLyricCalibrate()
+                3 -> QualityDialogs.verify(this)
+                4 -> showLyricCalibrate()
+                5 -> showSongDetail()
             }
         }
     }
@@ -442,7 +481,7 @@ class PlayerActivity : BaseActivity() {
             sb.append("实际音质：").append(info.level.ifBlank { "未知" }).append('\n')
             val br = info.actualBr(song.duration)
             if (br > 0) sb.append("实际码率：").append(br).append(" kbps\n")
-            sb.append("音源通道：").append(if (info.source == "gdstudio") "免费聚合接口" else "网易云官方接口")
+            sb.append("音源通道：").append(com.xbfhm.misakamusic.net.FreeMusicResolver.channelLabel(info.source))
         }
         GlassDialogs.info(this, "歌曲详情", sb.toString())
     }
@@ -565,7 +604,7 @@ class PlayerActivity : BaseActivity() {
         }
         val vh = lyricLm.findViewByPosition(idx)
         if (vh == null) {
-            lyricLm.scrollToPositionWithOffset(idx, (rv.height / 2) - 50.dpInt())
+            lyricLm.scrollToPositionWithOffset(idx, (rv.height / 2) - rv.paddingTop - 50.dpInt())
             rv.post {
                 val v2 = lyricLm.findViewByPosition(idx) ?: return@post
                 val dy = (v2.top + v2.height / 2) - rv.height / 2
@@ -582,7 +621,7 @@ class PlayerActivity : BaseActivity() {
     private fun showLyricCalibrate() {
         val opts = listOf("歌词提前 1 秒 (-1000ms)", "歌词提前 0.5 秒 (-500ms)", "重置偏移", "歌词延后 0.5 秒 (+500ms)", "歌词延后 1 秒 (+1000ms)")
         val deltas = longArrayOf(-1000L, -500L, -lrcOffset, 500L, 1000L)
-        GlassDialogs.options(this, "歌词偏移校准", opts, subtitle = "当前偏移：${lrcOffset} ms（长按任意歌词也可打开）") { idx ->
+        GlassDialogs.options(this, "歌词偏移校准", opts, subtitle = "当前偏移：${lrcOffset} ms（长按歌词可跳转到该句）") { idx ->
             lrcOffset += deltas[idx]
             lastLyricIdx = -1
             updateLyricHighlight(PlayerEngine.player.currentPosition, forceCenter = true)

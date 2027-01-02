@@ -2,19 +2,22 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/namida_surface">
+    android:background="@color/namida_pitch_black">
 
+    <!-- 全屏封面模糊背景: 铺满整屏并外扩裁边, 彻底消除 340dp 半截模糊与 3/4 首之间的横向分界缝 -->
     <ImageView
         android:id="@+id/bgHeaderCover"
         android:layout_width="match_parent"
-        android:layout_height="340dp"
-        android:alpha="0.40"
-        android:scaleType="centerCrop" />
+        android:layout_height="match_parent"
+        android:alpha="0.55"
+        android:scaleType="centerCrop"
+        android:scaleX="1.2"
+        android:scaleY="1.2" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="360dp"
-        android:background="@drawable/bg_player_scrim" />
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_playlist_scrim" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -70,7 +73,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 播放全部行 (网易云同款: 红色圆播放键 + 播放全部 + 首数) -->
+        <!-- 播放全部行 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -83,15 +86,15 @@
 
             <FrameLayout
                 android:id="@+id/btnPlayAll"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
                 android:background="@drawable/bg_play_red_circle"
                 android:clickable="true"
                 android:focusable="true">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_play"
                     android:tint="#FFFFFF" />
@@ -141,7 +144,8 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:overScrollMode="never"
-                android:paddingBottom="86dp" />
+                android:paddingBottom="132dp"
+                android:scrollbars="none" />
 
             <TextView
                 android:id="@+id/tvEmpty"
@@ -162,5 +166,6 @@
     <com.xbfhm.misakamusic.ui.MiniPlayerView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom" />
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="8dp" />
 </FrameLayout>

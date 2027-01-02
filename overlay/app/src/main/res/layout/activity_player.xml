@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 简洁高级播放器 (借鉴网易云黑胶页与歌词页):
-     深色封面模糊背景 + 黑胶唱片/居中双语歌词双舞台 + 居中音质胶囊 + 细进度圆点 + 纯净五键控制 -->
+<!-- 精简玻璃质感播放器:
+     全屏封面动态模糊 + 黑胶唱片/居中歌词双舞台(交叉缩放淡入淡出切换) +
+     点唱片进歌词、点歌词回唱片 + 上下纯黑透明渐隐衔接下方控制区 +
+     底部只保留一颗精致毛玻璃「更多」胶囊(歌词模式/加歌单/定时/校准等收纳进菜单)。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
@@ -12,8 +14,10 @@
         android:id="@+id/bgCover"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.38"
-        android:scaleType="centerCrop" />
+        android:alpha="0.42"
+        android:scaleType="centerCrop"
+        android:scaleX="1.15"
+        android:scaleY="1.15" />
 
     <View
         android:layout_width="match_parent"
@@ -32,10 +36,10 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- 顶栏 -->
+        <!-- 顶栏: 仅保留收起箭头, 右侧用等宽 Space 保持标题居中, 定时收进更多菜单 -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="50dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="8dp"
@@ -60,18 +64,12 @@
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="正在播放"
-                android:textColor="#E6FFFFFF"
-                android:textSize="14sp" />
+                android:textColor="#D9FFFFFF"
+                android:textSize="13.5sp" />
 
-            <ImageButton
-                android:id="@+id/btnTimer"
+            <Space
                 android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="timer"
-                android:padding="11dp"
-                android:src="@drawable/ic_timer"
-                android:tint="#E6FFFFFF" />
+                android:layout_height="44dp" />
         </LinearLayout>
 
         <!-- 双舞台: 黑胶唱片 / 内嵌歌词 -->
@@ -80,8 +78,8 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="4dp">
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="2dp">
 
             <FrameLayout
                 android:id="@+id/coverStage"
@@ -90,9 +88,10 @@
 
                 <FrameLayout
                     android:id="@+id/vinylBox"
-                    android:layout_width="300dp"
-                    android:layout_height="300dp"
-                    android:layout_gravity="center">
+                    android:layout_width="292dp"
+                    android:layout_height="292dp"
+                    android:layout_gravity="center"
+                    android:layout_marginBottom="18dp">
 
                     <FrameLayout
                         android:id="@+id/vinylRotateGroup"
@@ -105,8 +104,8 @@
 
                         <com.google.android.material.imageview.ShapeableImageView
                             android:id="@+id/cover"
-                            android:layout_width="196dp"
-                            android:layout_height="196dp"
+                            android:layout_width="192dp"
+                            android:layout_height="192dp"
                             android:layout_gravity="center"
                             android:contentDescription="cover"
                             android:scaleType="centerCrop"
@@ -119,9 +118,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom|center_horizontal"
-                    android:layout_marginBottom="4dp"
-                    android:alpha="0.45"
-                    android:text="点击唱片或左右滑动看歌词"
+                    android:layout_marginBottom="12dp"
+                    android:alpha="0.36"
+                    android:text="轻触唱片切换歌词"
                     android:textColor="#FFFFFF"
                     android:textSize="11sp" />
             </FrameLayout>
@@ -139,23 +138,36 @@
                     android:clipToPadding="false"
                     android:overScrollMode="never"
                     android:paddingStart="22dp"
-                    android:paddingEnd="22dp" />
+                    android:paddingTop="76dp"
+                    android:paddingEnd="22dp"
+                    android:paddingBottom="104dp" />
 
+                <!-- 上下纯黑透明渐变遮罩: 叠在封面模糊背景上自然消隐, 不出现灰条断层 -->
                 <View
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
+                    android:layout_height="84dp"
                     android:layout_gravity="top"
                     android:background="@drawable/bg_lyric_fade_top" />
 
                 <View
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="116dp"
                     android:layout_gravity="bottom"
                     android:background="@drawable/bg_lyric_fade_bottom" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="10dp"
+                    android:alpha="0.34"
+                    android:text="轻点歌词回唱片 · 长按跳句"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10.5sp" />
             </FrameLayout>
         </FrameLayout>
 
-        <!-- 歌曲信息 + 红心 + 加歌单 -->
+        <!-- 歌曲信息 + 红心 (加歌单已收纳进更多菜单, 减少右侧图标堆叠) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -218,31 +230,20 @@
 
             <ImageButton
                 android:id="@+id/btnFav"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="fav"
-                android:padding="8dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_heart_outline"
                 android:tint="#FFFFFF" />
-
-            <ImageButton
-                android:id="@+id/btnAddPlaylist"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="2dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="addPlaylist"
-                android:padding="9dp"
-                android:src="@drawable/ic_playlist_add"
-                android:tint="#E6FFFFFF" />
         </LinearLayout>
 
         <!-- 简洁细进度条 + 左右时间 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="24dp"
@@ -250,35 +251,34 @@
 
             <TextView
                 android:id="@+id/tvCur"
-                android:layout_width="42dp"
+                android:layout_width="40dp"
                 android:layout_height="wrap_content"
                 android:gravity="start"
                 android:text="0:00"
-                android:textColor="#D9FFFFFF"
+                android:textColor="#B3FFFFFF"
                 android:textSize="11sp" />
 
             <com.xbfhm.misakamusic.ui.WaveSeekBar
                 android:id="@+id/waveSeek"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="40dp"
                 android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/tvDur"
-                android:layout_width="42dp"
+                android:layout_width="40dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
                 android:text="0:00"
-                android:textColor="#D9FFFFFF"
+                android:textColor="#B3FFFFFF"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- 进度条下方居中「音质/音效」毛玻璃胶囊 (对应网易云「沉浸环绕声」位置) -->
+        <!-- 音质胶囊居中; 睡眠定时提示仅在开启时显示在左侧, 不挤压居中位置 -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:minHeight="36dp">
+            android:layout_height="36dp"
+            android:layout_marginTop="2dp">
 
             <LinearLayout
                 android:id="@+id/btnQuality"
@@ -309,7 +309,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
-                android:layout_marginStart="26dp"
+                android:layout_marginStart="28dp"
                 android:textColor="#B3FFFFFF"
                 android:textSize="11sp"
                 android:visibility="gone" />
@@ -319,7 +319,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="20dp"
@@ -333,7 +333,7 @@
                     android:layout_gravity="center"
                     android:background="@android:color/transparent"
                     android:contentDescription="mode"
-                    android:padding="9dp"
+                    android:padding="10dp"
                     android:src="@drawable/ic_repeat"
                     android:tint="#E6FFFFFF" />
             </FrameLayout>
@@ -354,12 +354,12 @@
             <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
                 <ImageButton
                     android:id="@+id/btnPlay"
-                    android:layout_width="68dp"
-                    android:layout_height="68dp"
+                    android:layout_width="70dp"
+                    android:layout_height="70dp"
                     android:layout_gravity="center"
                     android:background="@drawable/bg_play_white_circle"
                     android:contentDescription="play"
-                    android:padding="19dp"
+                    android:padding="20dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_pause"
                     android:tint="#14151A" />
@@ -392,62 +392,29 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- 底部轻玻璃胶囊: 切换舞台 / 歌词翻译模式 / 更多 -->
+        <!-- 底部只留一颗精致毛玻璃「更多」胶囊, 舞台切换改由点击唱片/歌词直接完成 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingTop="6dp"
-            android:paddingBottom="10dp">
-
-            <TextView
-                android:id="@+id/btnToggleLyric"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_glass_tag_capsule"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingStart="18dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="18dp"
-                android:paddingBottom="7dp"
-                android:text="看歌词"
-                android:textColor="#E6FFFFFF"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/btnLyricMode"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_glass_tag_capsule"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingStart="18dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="18dp"
-                android:paddingBottom="7dp"
-                android:text="双语歌词"
-                android:textColor="#E6FFFFFF"
-                android:textSize="12sp" />
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp">
 
             <TextView
                 android:id="@+id/btnMore"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_height="36dp"
                 android:background="@drawable/bg_glass_tag_capsule"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingStart="16dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="7dp"
-                android:text="···"
+                android:gravity="center"
+                android:letterSpacing="0.16"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="更多"
                 android:textColor="#E6FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
