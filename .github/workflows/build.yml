@@ -5,26 +5,29 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: misaka-cloud-build
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Bootstrap v4.4.0 full source and restore clean workflow
+      # ---- 纯仓库内组装: 解压根目录 misakamusic.zip + 覆盖 overlay/ 改动文件, 不依赖任何外部临时链接 ----
+      - name: Assemble v4.4.0 project from repo
         run: |
           set -e
-          curl -fSL --retry 3 "https://envs.sh/zDZ7NQgd.zip" -o /tmp/src.zip
-          echo "ecd52add2bbf24db0f4f7f5ffe51efcf6dfebf0ae97d9141bed020f09d337862  /tmp/src.zip" | sha256sum -c -
-          cp /tmp/src.zip misakamusic.zip
+          rm -rf proj
           mkdir -p proj
-          unzip -q -o /tmp/src.zip -d proj
+          unzip -q -o misakamusic.zip -d proj
           if [ ! -f proj/settings.gradle ]; then
             SETTINGS=$(find proj -maxdepth 3 -name settings.gradle -print -quit 2>/dev/null || true)
             if [ -n "$SETTINGS" ]; then
@@ -34,22 +37,30 @@ jobs:
           fi
           test -f proj/settings.gradle
           test -f proj/app/build.gradle
-          cp proj/CHANGELOG.md CHANGELOG.md
-          cp proj/README.md README.md
-          cp .ci/build_clean.yml .github/workflows/build.yml
-          rm -f .ci/build_clean.yml
-          git add -u .ci 2>/dev/null || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add misakamusic.zip CHANGELOG.md README.md .github/workflows/build.yml
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(v4.4.0): 同步 v4.4.0 完整源码包与说明并恢复纯仓库构建工作流 [skip ci]"
-            git push origin HEAD:main
-          fi
-          echo "PROJECT_DIR=$(pwd)/proj" >> $GITHUB_ENV
-          VER=$(grep -oE 'versionName\s+"[^"]+"' "proj/app/build.gradle" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          echo "APP_VERSION=${VER:-4.4.0}" >> $GITHUB_ENV
-          echo "版本: ${VER:-4.4.0}"
+          rm -f proj/app/src/main/res/layout/activity_lyric.xml
+          cp -r overlay/. proj/
+          test -f proj/app/src/main/java/com/xbfhm/misakamusic/ui/GlassDialogs.kt
+          test -f proj/app/src/main/java/com/xbfhm/misakamusic/ui/VinylDiscView.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("proj/CHANGELOG.md")
+          s = p.read_text(encoding="utf-8")
+          if "## [v4.4.0]" not in s:
+              head = Path("overlay/CHANGELOG_v440.md").read_text(encoding="utf-8").strip()
+              marker = "# 更新日志 CHANGELOG"
+              idx = s.find(marker)
+              if idx >= 0:
+                  pos = idx + len(marker)
+                  s = s[:pos] + "\n\n" + head + s[pos:]
+              else:
+                  s = head + "\n\n" + s
+              p.write_text(s, encoding="utf-8")
+          Path("proj/CHANGELOG_v440.md").unlink(missing_ok=True)
+          PY
+          VER=$(grep -oE 'versionName[[:space:]]+"[^"]+"' proj/app/build.gradle | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "PROJECT_DIR=$(pwd)/proj" >> "$GITHUB_ENV"
+          echo "APP_VERSION=${VER:-4.4.0}" >> "$GITHUB_ENV"
+          echo "构建版本: ${VER:-4.4.0}, Kotlin 文件数: $(find proj/app/src/main/java -name '*.kt' | wc -l)"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -67,31 +78,39 @@ jobs:
         run: |
           set -o pipefail
           cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
-      - name: Publish build log (on failure)
+      - name: Write build log to summary (on failure)
         if: failure()
         run: |
-          set -e
-          tail -c 80000 build.log > ci-log.txt || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B ci-log
-          git add -f ci-log.txt
-          git commit -m "ci: build log [skip ci]" || true
-          git push -f origin ci-log
+          {
+            echo "## Build Failed (v${APP_VERSION:-unknown})"
+            echo '```text'
+            tail -n 150 build.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Rename APK
+      - name: Upload build log artifact (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-failure
+          path: build.log
+          if-no-files-found: warn
+
+      - name: Rename APK and compute SHA-256
         run: |
+          set -e
           mkdir -p out
           cp "$PROJECT_DIR"/app/build/outputs/apk/debug/*.apk "out/MisakaMusic_${APP_VERSION}.apk"
+          sha256sum "out/MisakaMusic_${APP_VERSION}.apk" > "out/MisakaMusic_${APP_VERSION}.apk.sha256"
           ls -la out
 
       - name: Upload APK (artifact)
         uses: actions/upload-artifact@v4
         with:
           name: misakamusic-apk
-          path: out/*.apk
+          path: out/MisakaMusic_*.apk
           overwrite: true
 
       - name: Publish to Releases
@@ -101,16 +120,40 @@ jobs:
           name: MisakaMusic v${{ env.APP_VERSION }}
           target_commitish: main
           body: |
-            MisakaMusic v4.4.0 自动云端构建产物（签名与旧版一致，可直接覆盖安装）。
+            MisakaMusic v4.4.0 云端自动构建产物（固定签名与旧版一致，可直接覆盖安装，无需先卸载）。
 
             ### 本次更新亮点
-            - **简洁毛玻璃播放器**：借鉴网易云官方黑胶页与歌词页，深色模糊封面氛围 + 旋转黑胶唱片/居中歌词双舞台（点击唱片或左右滑动切换），精简五键控制栏与进度条圆点滑杆。
-            - **毛玻璃质感统一**：歌词居中双语高亮（支持双语/纯原文/纯翻译切换）、进度下方居中音质胶囊与毛玻璃音质弹窗（显示真实下发码率）、队列/定时/加歌单弹窗全部玻璃化。
-            - **补齐功能**：新增单曲循环、播放队列弹窗（跳播/删除）、“下一首播放”、红心一键喜欢；歌单页改网易云序号列表并支持失败点击重试；迷你条改环形进度胶囊；修复后台切回播放页不刷新与切音质误自动播放。
-            - **根治听歌时长同步失效**：修复 NCBL multipart 多一个 CRLF 导致魔数错位被服务端静默丢弃的根因；压缩升级为标准 zstd（已通过解压字节比对）；播放中每满 30 秒增量上报时长并失败自动重试；修正 weblog 域名/Cookie/UA 身份不一致；同步自检改查云端最近播放与本周排行，不再用历史总榜误报。
+            - **简洁毛玻璃播放器**：深色模糊封面氛围 + 旋转黑胶唱片 / 居中歌词双舞台（点唱片、底部胶囊或左右滑动切换），细线圆点滑杆 + 居中音质胶囊 + 五键简洁控制栏。
+            - **歌词与音质毛玻璃质感**：居中双语歌词（双语 / 纯原文 / 纯翻译一键切换、±600ms 容差翻译配对）、毛玻璃音质选择弹窗（展示真实下发档位与码率、音质自检）、队列 / 定时 / 加歌单弹窗统一玻璃化。
+            - **补齐功能与 Bug 修复**：新增单曲循环（持久记忆）、播放队列弹窗（跳播 / 删除）、「下一首播放」、红心一键喜欢；歌单页改网易云序号列表（VIP 标签、失败点击重试）；迷你条改圆角胶囊 + 环形进度圈；修复后台回前台播放页不刷新、暂停切音质误自动播放、首页双加载动画叠加。
+            - **根治听歌时长同步失败**：修复 NCBL multipart 多一个 CRLF 导致文件头魔数错位被服务端静默丢弃的根因；body 压缩升级为桌面端同款标准 zstd；改为播放中每满 30 秒增量上报时长（失败自动退回重发），切歌/暂停结算尾数；统一 weblog 网页口径身份；同步自检改查云端最近播放时间戳与本周排行，不再误报。
 
-            直接下载下面的 `MisakaMusic_4.4.0.apk` 安装即可。
-          files: out/*.apk
+            点击 Assets 中的 `MisakaMusic_4.4.0.apk` 即可免登录下载（附 `.sha256` 校验文件）。
+          files: |
+            out/*.apk
+            out/*.apk.sha256
           fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---- 构建成功后把含 v4.4.0 的完整工程重新打包回根目录 misakamusic.zip 并同步文档 ----
+      # 即使回写因分支保护失败也不影响已发布的 APK / Release (continue-on-error)
+      - name: Sync v4.4.0 source zip and docs back to repo
+        if: success()
+        continue-on-error: true
+        run: |
+          set -e
+          cd "$PROJECT_DIR"
+          rm -rf build .gradle app/build local.properties .idea
+          rm -f "$GITHUB_WORKSPACE/misakamusic.zip"
+          zip -r -q "$GITHUB_WORKSPACE/misakamusic.zip" . -x "*.gradle/*" "build/*" "app/build/*" "local.properties" ".idea/*"
+          cd "$GITHUB_WORKSPACE"
+          cp proj/CHANGELOG.md CHANGELOG.md
+          cp proj/README.md README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add misakamusic.zip CHANGELOG.md README.md
+          git rm -f --ignore-unmatch .ci/build_clean.yml || true
+          git commit -m "chore(v${APP_VERSION}): 同步 v${APP_VERSION} 完整源码包与说明 [skip ci]" || true
+          git pull --rebase origin main || true
+          git push origin HEAD:main
