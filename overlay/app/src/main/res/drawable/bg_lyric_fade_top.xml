@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="#B012131B" android:endColor="#0012131B" />
+    <!-- 纯黑透明渐变: 叠在封面模糊背景上只压暗不盖灰块, 顶部平滑消隐 -->
+    <gradient android:angle="270" android:startColor="#C4000000" android:centerColor="#5A000000" android:endColor="#00000000" />
 </shape>

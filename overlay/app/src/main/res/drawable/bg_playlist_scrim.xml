@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <!-- 全屏连续渐变遮罩: 顶部压暗保证标题可读, 中段半透让封面模糊色彩透上来, 底部加深衬托列表与迷你条 -->
+    <gradient
+        android:angle="270"
+        android:startColor="#B80C0E14"
+        android:centerColor="#640C0E14"
+        android:endColor="#E60C0E14" />
+</shape>

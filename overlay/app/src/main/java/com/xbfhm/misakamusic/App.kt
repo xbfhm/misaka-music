@@ -109,19 +109,24 @@ class App : Application() {
 
         // 5. 初始化播放引擎 (解析器返回带真实音质信息的 PlayUrlInfo)
         PlayerEngine.init(this)
-        // 默认播放源: netease(网易云原始接口) / gdstudio(免费聚合接口, 直接复用网易云歌曲ID)
-        // v4.6 解析提速: 统一走 PlayUrlCache (8 分钟直链缓存 + single-flight + 下一首后台预解析)
-        fun fetchRaw(id: Long, source: String, quality: String): suspend () -> com.xbfhm.misakamusic.model.PlayUrlInfo? = {
-            if (source == "gdstudio") {
-                GdApi.resolvePlayUrl(this, id, quality)
+        // 音源模式: netease(网易云原始接口) / gdstudio(免费聚合多线路, 自动切换多通道)
+        // v4.6.1 免费音源重构: 多线路并发赛马 + 音频流完整性校验 (拦截 30s 试听) + 直链缓存 + 下一首预解析
+        fun fetchForSong(song: com.xbfhm.misakamusic.model.Song?, id: Long, source: String, quality: String): suspend () -> com.xbfhm.misakamusic.model.PlayUrlInfo? = {
+            if (source == "gdstudio" && song != null) {
+                com.xbfhm.misakamusic.net.FreeMusicResolver.resolve(this, song, quality)
             } else {
-                NeteaseApi.resolvePlayUrl(this, id)
+                // 官方接口优先; 遇到无版权灰歌或接口失败时自动走免费多线路兜底, 减少灰歌切歌失败
+                NeteaseApi.resolvePlayUrl(this, id) ?: song?.let {
+                    com.xbfhm.misakamusic.net.FreeMusicResolver.resolve(this, it, quality)
+                }
             }
         }
         PlayerEngine.urlResolver = { id ->
             val source = Session.playSource
             val quality = Session.quality
-            val info = PlayUrlCache.resolve(source, quality, id, fetchRaw(id, source, quality))
+            val target = PlayerEngine.queue().firstOrNull { it.id == id }
+                ?: PlayerEngine.currentSong()?.takeIf { it.id == id }
+            val info = PlayUrlCache.resolve(source, quality, id, fetchForSong(target, id, source, quality))
             if (info != null) {
                 // 当前曲目解析成功后, 悄悄把「下一首」的直链也解析好 -> 切歌接近秒开
                 runCatching {
@@ -135,9 +140,9 @@ class App : Application() {
                         else -> (cur + 1) % q.size
                     }
                     if (nextIdx in q.indices && nextIdx != cur) {
-                        val nid = q[nextIdx].id
-                        if (nid != id) {
-                            PlayUrlCache.prefetch(source, quality, nid, fetchRaw(nid, source, quality))
+                        val ns = q[nextIdx]
+                        if (ns.id != id) {
+                            PlayUrlCache.prefetch(source, quality, ns.id, fetchForSong(ns, ns.id, source, quality))
                         }
                     }
                 }

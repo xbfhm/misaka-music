@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#24FFFFFF" />
+    <!-- 毛玻璃胶囊高光渐变: 顶部微亮、底部清透, 比纯色半透药丸更有玻璃质感 -->
+    <gradient android:angle="270" android:startColor="#30FFFFFF" android:endColor="#16FFFFFF" />
     <corners android:radius="100dp" />
     <stroke android:width="1dp" android:color="#38FFFFFF" />
 </shape>

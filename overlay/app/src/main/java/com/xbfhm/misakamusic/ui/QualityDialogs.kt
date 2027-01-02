@@ -211,7 +211,7 @@ object QualityDialogs {
         if (info.size > 0) {
             sb.append("文件大小：").append(String.format("%.2f MB", info.size / 1024.0 / 1024.0)).append('\n')
         }
-        sb.append("播放源：").append(if (info.source == "gdstudio") "免费聚合接口（GDStudio）" else "网易云原始接口").append("\n\n")
+        sb.append("播放源：").append(com.xbfhm.misakamusic.net.FreeMusicResolver.channelLabel(info.source)).append("\n\n")
         sb.append(
             if (info.downgraded())
                 "服务器只提供了「${shortLabel(info.level)}」音质（常见于 VIP 曲或版权限制），已自动回退到当前可播放的最高音质。"
