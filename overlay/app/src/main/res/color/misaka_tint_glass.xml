@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 玻璃按钮底色: 静息 12% 白 / 按压 20% 白 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:color="@color/glass_press" />
+    <item android:state_focused="true" android:color="@color/glass_press" />
+    <item android:color="@color/glass_surface_strong" />
+</selector>

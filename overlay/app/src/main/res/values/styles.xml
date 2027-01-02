@@ -2,20 +2,22 @@
 <resources>
     <!-- ========== Namida 风格样式 ========== -->
 
-    <!-- 卡片默认样式 (Namida: 14dp 圆角, elevation 2) -->
+    <!-- 卡片默认样式 (v4.5: 玻璃卡, 16dp 圆角, 1dp 高光描边, 0 阴影) -->
     <style name="Widget.Namida.CardView" parent="Widget.Material3.CardView.Elevated">
-        <item name="cardCornerRadius">14dp</item>
-        <item name="cardElevation">2dp</item>
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">0dp</item>
         <item name="contentPadding">0dp</item>
+        <item name="cardBackgroundColor">@color/glass_surface</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/glass_stroke</item>
+        <item name="rippleColor">#22FFFFFF</item>
     </style>
 
-    <!-- 图片圆角样式 -->
     <style name="CircleImage">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>
     </style>
 
-    <!-- Namida: 列表封面圆角 10dp -->
     <style name="RoundedImage">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">10dp</item>
@@ -26,7 +28,6 @@
         <item name="cornerSize">8dp</item>
     </style>
 
-    <!-- Namida: 播放页封面圆角 14dp (与卡片一致) -->
     <style name="CoverRounded14">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">14dp</item>
@@ -42,7 +43,6 @@
         <item name="cornerSize">28dp</item>
     </style>
 
-    <!-- 播放按钮样式 (Namida: 圆形, 白底) -->
     <style name="NamidaPlayButton">
         <item name="android:layout_width">64dp</item>
         <item name="android:layout_height">64dp</item>
@@ -51,7 +51,6 @@
         <item name="android:tint">@color/namida_pitch_black</item>
     </style>
 
-    <!-- 控制按钮样式 (Namida: 无背景, 48dp) -->
     <style name="NamidaControlButton">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
@@ -59,7 +58,6 @@
         <item name="android:tint">@color/namida_text_primary</item>
     </style>
 
-    <!-- 次要控制按钮 (较小, 较暗) -->
     <style name="NamidaControlButtonSecondary">
         <item name="android:layout_width">44dp</item>
         <item name="android:layout_height">44dp</item>
@@ -67,7 +65,6 @@
         <item name="android:tint">@color/namida_text_secondary</item>
     </style>
 
-    <!-- 全局 Activity 过渡动画 -->
     <style name="WindowAnimationTransition">
         <item name="android:activityOpenEnterAnimation">@anim/slide_in_right</item>
         <item name="android:activityOpenExitAnimation">@anim/slide_out_left</item>
@@ -75,7 +72,6 @@
         <item name="android:activityCloseExitAnimation">@anim/slide_out_right</item>
     </style>
 
-    <!-- 毛玻璃弹窗基础主题 (纯代码 GlassDialogs 使用) -->
     <style name="GlassDialogStyle" parent="android:style/Theme.Dialog">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -85,4 +81,101 @@
         <item name="android:colorAccent">#FF6B8B</item>
     </style>
 
+    <!-- ==================================================================
+         v4.5 统一控件层：直接覆盖 Material3 默认控件样式。
+         所有「MD3 页面」(设置/日志/登录/历史/关于/我的…) 与「自搭框架」
+         (播放页/歌单页/迷你条) 共用同一套玻璃语言：
+           · 玻璃底 + 1dp 高光描边 + 0dp 阴影
+           · 圆角 16dp（与 bg_glass_pill_clean 一致）
+           · 文字 14sp 粗体 / 不加字距 / 不全大写
+           · 通过 tag=theme_glass / theme_text 接入 ThemeManager 动态取色
+         ================================================================== -->
+
+    <style name="Misaka.Text" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <!-- 主按钮 = 主色玻璃 (theme_glass: 底色/描边由 ThemeManager 按封面主色动态染色) -->
+    <style name="Widget.Material3.Button" parent="Widget.MaterialComponents.Button">
+        <item name="enforceTextAppearance">false</item>
+        <item name="android:textAppearance">@style/Misaka.Text</item>
+        <item name="android:textColor">@color/namida_text_primary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="backgroundTint">@color/misaka_tint_glass</item>
+        <item name="iconTint">@color/namida_text_primary</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/glass_stroke</item>
+        <item name="rippleColor">#33FFFFFF</item>
+        <item name="elevation">0dp</item>
+        <item name="android:tag">theme_glass</item>
+    </style>
+
+    <!-- 次按钮 = 纯玻璃 (不随主色染色, 保持中性玻璃) -->
+    <style name="Widget.Material3.Button.TonalButton" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/misaka_tint_glass</item>
+        <item name="strokeColor">@color/glass_stroke</item>
+        <item name="android:tag">@null</item>
+    </style>
+
+    <!-- 文字按钮 = 无底 + 动态主色文字 -->
+    <style name="Widget.Material3.Button.TextButton" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="enforceTextAppearance">false</item>
+        <item name="android:textAppearance">@style/Misaka.Text</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="backgroundTint">@color/misaka_tint_outline</item>
+        <item name="iconTint">?attr/colorPrimary</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="rippleColor">#2EFFFFFF</item>
+        <item name="elevation">0dp</item>
+        <item name="android:tag">theme_text</item>
+    </style>
+
+    <!-- 轮廓按钮 = 透明底 + 1dp 玻璃描边 + 动态主色文字 -->
+    <style name="Widget.Material3.Button.OutlinedButton" parent="Widget.Material3.Button.TextButton">
+        <item name="backgroundTint">@color/misaka_tint_outline</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/glass_stroke_strong</item>
+        <item name="android:tag">theme_text</item>
+    </style>
+
+    <!-- 输入框 = 玻璃填充 + 1dp 描边 + 14dp 圆角 -->
+    <style name="Widget.Material3.TextInputLayout.OutlinedBox" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/glass_field</item>
+        <item name="boxStrokeColor">@color/misaka_input_stroke</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">1.5dp</item>
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="hintTextColor">@color/misaka_label_color</item>
+        <item name="android:textColorHint">@color/misaka_label_color</item>
+    </style>
 </resources>

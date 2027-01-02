@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MikuMusic" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/namida_primary</item>
+        <item name="colorOnPrimary">@color/namida_on_primary</item>
+        <item name="colorPrimaryContainer">@color/namida_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/namida_on_primary_container</item>
+
+        <item name="colorSecondary">@color/namida_secondary</item>
+        <item name="colorOnSecondary">@color/namida_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/namida_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/namida_on_secondary_container</item>
+
+        <item name="android:windowBackground">@color/namida_surface</item>
+        <item name="android:colorBackground">@color/namida_surface</item>
+        <item name="colorSurface">@color/namida_surface</item>
+        <item name="colorSurfaceVariant">@color/namida_surface_variant</item>
+        <item name="colorOnSurface">@color/namida_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/namida_on_surface_variant</item>
+
+        <item name="android:statusBarColor">@color/namida_surface</item>
+        <item name="android:navigationBarColor">@color/namida_pitch_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <item name="colorError">@color/namida_error</item>
+
+        <item name="android:fontFamily">sans-serif</item>
+
+        <!-- 卡片默认样式 (v4.5: 玻璃卡, 16dp 圆角, 1dp 高光描边, 0 阴影) -->
+        <item name="materialCardViewStyle">@style/Widget.Namida.CardView</item>
+
+        <!-- v4.5 统一控件层: 全局默认按钮/输入框样式 = 玻璃语言.
+             布局里显式写的 Widget.Material3.Button* / TextInputLayout.OutlinedBox
+             也在 styles.xml 中被同源覆盖, 新增页面不用再单独选样式. -->
+        <item name="materialButtonStyle">@style/Widget.Material3.Button</item>
+        <item name="textInputStyle">@style/Widget.Material3.TextInputLayout.OutlinedBox</item>
+        <item name="android:colorControlActivated">?attr/colorPrimary</item>
+
+        <item name="textAppearanceBodyMedium">@style/NamidaText.BodyMedium</item>
+        <item name="textAppearanceTitleLarge">@style/NamidaText.TitleLarge</item>
+        <item name="textAppearanceDisplayLarge">@style/NamidaText.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/NamidaText.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/NamidaText.DisplaySmall</item>
+    </style>
+
+    <style name="NamidaText.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/namida_text_primary</item>
+    </style>
+
+    <style name="NamidaText.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/namida_text_primary</item>
+    </style>
+
+    <style name="NamidaText.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/namida_text_primary</item>
+    </style>
+
+    <style name="NamidaText.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/namida_text_primary</item>
+    </style>
+
+    <style name="NamidaText.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/namida_text_secondary</item>
+    </style>
+</resources>

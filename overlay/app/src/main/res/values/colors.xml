@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      ============================================================
+       统一配色系统 v3 (Liquid Glass / 二次元现代风)
+      ============================================================
+       设计原则:
+        1. 全 App 只有「一套」颜色语言: 主色(动态取色) + 中性色 + 玻璃层 + 语义色。
+        2. 玻璃拟态: 卡片一律半透明白 + 1dp 高光描边, 叠在动漫背景上形成磨砂玻璃质感。
+        3. 各页面根布局不再自绘底色 (透明), 底色统一由主题 windowBackground 提供,
+           这样自定义背景图才能透到所有页面 (见 BackgroundPrefs / BackgroundHost)。
+        4. 所有色值语义化命名, 禁止在布局里写死 #RRGGBB。
+      ============================================================
+    -->
+
+    <!-- ========== 主色 (默认 fallback, 运行时由 ThemeManager 动态覆盖) ========== -->
+    <color name="namida_primary">#FF6B9A</color>
+    <color name="namida_on_primary">#FFFFFF</color>
+    <color name="namida_primary_container">#3A1524</color>
+    <color name="namida_on_primary_container">#FFD9E4</color>
+
+    <!-- ========== 次要色 ========== -->
+    <color name="namida_secondary">#E6C3D1</color>
+    <color name="namida_on_secondary">#442933</color>
+    <color name="namida_secondary_container">#5D3F4B</color>
+    <color name="namida_on_secondary_container">#FFD9E4</color>
+
+    <!-- ========== 中性表面 (深空蓝黑, 比纯灰更有质感) ========== -->
+    <color name="namida_surface">#0E1015</color>
+    <color name="namida_surface_variant">#191C23</color>
+    <color name="namida_surface_bright">#23262E</color>
+    <color name="namida_surface_dim">#0A0B0F</color>
+    <color name="namida_on_surface">#EDEFF5</color>
+    <color name="namida_on_surface_variant">#C3C8D4</color>
+
+    <!-- ========== AMOLED 纯黑 ========== -->
+    <color name="namida_pitch_black">#000000</color>
+
+    <!-- ========== 卡片 / 面板 (v4.5 起与玻璃层同源) ========== -->
+    <color name="namida_card">#14FFFFFF</color>
+    <color name="namida_card_elevated">#1FFFFFFF</color>
+
+    <!-- ========== 玻璃拟态层 (Liquid Glass) ========== -->
+    <color name="glass_surface">#14FFFFFF</color>
+    <color name="glass_surface_strong">#1FFFFFFF</color>
+    <color name="glass_stroke">#33FFFFFF</color>
+    <color name="glass_stroke_soft">#1AFFFFFF</color>
+    <color name="glass_highlight">#22FFFFFF</color>
+    <color name="glass_highlight_end">#00FFFFFF</color>
+    <color name="glass_field">#1AFFFFFF</color>
+
+    <!-- ========== 背景遮罩 (自定义背景图上盖一层, 保证文字可读) ========== -->
+    <color name="bg_scrim_top">#A608090D</color>
+    <color name="bg_scrim_mid">#BF08090D</color>
+    <color name="bg_scrim_bottom">#E608090D</color>
+
+    <!-- ========== 语义色 ========== -->
+    <color name="net_red">#EC4141</color>
+    <color name="namida_error">#FFB4AB</color>
+    <color name="namida_success">#7DD3A0</color>
+    <color name="namida_warning">#FFCF6B</color>
+
+    <!-- ========== 文字 ========== -->
+    <color name="namida_text_primary">#EDEFF5</color>
+    <color name="namida_text_secondary">#A4AAB8</color>
+    <color name="namida_text_tertiary">#767C8C</color>
+    <color name="namida_text_disabled">#4E5361</color>
+
+    <!-- ========== 分割线 ========== -->
+    <color name="namida_divider">#1FFFFFFF</color>
+
+    <!-- ========== 底部导航 ========== -->
+    <color name="namida_nav_active">#EDEFF5</color>
+    <color name="namida_nav_inactive">#767C8C</color>
+
+    <!-- ========== 分段控件 (歌曲/用户 切换) ========== -->
+    <color name="segment_selected_bg">#33FF6B9A</color>
+    <color name="segment_text_selected">#EDEFF5</color>
+
+    <!-- ========== 启动图标背景 ========== -->
+    <color name="ic_launcher_bg">#FF6B9A</color>
+
+    <!-- ========== 兼容旧版 ========== -->
+    <color name="white">#FFFFFF</color>
+
+    <!-- ========== v4.5 统一玻璃控件层 (MD3 与自搭框架共用同一套 token) ========== -->
+    <color name="glass_stroke_strong">#3DFFFFFF</color>
+    <color name="glass_press">#33FFFFFF</color>
+    <color name="glass_field_focus">#1FFFFFFF</color>
+    <color name="glass_dialog_bg">#F21B1D25</color>
+</resources>
