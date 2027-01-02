@@ -1,0 +1,99 @@
+package com.xbfhm.misakamusic.ui
+
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import com.xbfhm.misakamusic.model.LyricLine
+
+/**
+ * 内嵌歌词列表 (网易云歌词页样式):
+ * 居中排列 + 当前行白色加粗大字 + 下方较小翻译 + 上下半透明灰阶。
+ * translationMode: 0=双语, 1=仅原文, 2=仅翻译 (无翻译行回退原文但变暗)。
+ */
+class LyricStageAdapter(
+    private val lines: MutableList<LyricLine>,
+    private val onSeek: (LyricLine) -> Unit,
+    private val onLongPress: () -> Unit
+) : RecyclerView.Adapter<LyricStageAdapter.VH>() {
+
+    var currentIndex: Int = -1
+    var translationMode: Int = 0
+
+    override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): VH {
+        val ctx = parent.context
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(8, (12 * resources.displayMetrics.density).toInt(), 8, (12 * resources.displayMetrics.density).toInt())
+        }
+        val main = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            textSize = 16f
+            setTextColor(android.graphics.Color.parseColor("#7AFFFFFF"))
+            setLineSpacing(4f, 1.0f)
+        }
+        val trans = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            textSize = 13f
+            setTextColor(android.graphics.Color.parseColor("#99FFFFFF"))
+            setLineSpacing(3f, 1.0f)
+            setPadding(0, (6 * resources.displayMetrics.density).toInt(), 0, 0)
+        }
+        row.addView(main)
+        row.addView(trans)
+        return VH(row, main, trans)
+    }
+
+    override fun getItemCount(): Int = lines.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val line = lines[position]
+        val cur = position == currentIndex
+        holder.main.textSize = when {
+            translationMode == 2 -> if (cur) 19f else 16f
+            cur -> 18f
+            else -> 15.5f
+        }
+        holder.main.setTypeface(Typeface.DEFAULT, if (cur) Typeface.BOLD else Typeface.NORMAL)
+        holder.main.setTextColor(
+            when {
+                cur -> android.graphics.Color.WHITE
+                translationMode == 2 && line.translation.isBlank() -> android.graphics.Color.parseColor("#4DFFFFFF")
+                else -> android.graphics.Color.parseColor("#7AFFFFFF")
+            }
+        )
+
+        when (translationMode) {
+            1 -> {
+                holder.main.text = line.text
+                holder.trans.visibility = android.view.View.GONE
+            }
+            2 -> {
+                holder.main.text = line.translation.ifBlank { line.text }
+                holder.trans.visibility = android.view.View.GONE
+            }
+            else -> {
+                holder.main.text = line.text
+                if (line.translation.isNotBlank()) {
+                    holder.trans.visibility = android.view.View.VISIBLE
+                    holder.trans.text = line.translation
+                    holder.trans.setTextColor(if (cur) android.graphics.Color.parseColor("#D9FFFFFF") else android.graphics.Color.parseColor("#66FFFFFF"))
+                } else {
+                    holder.trans.visibility = android.view.View.GONE
+                }
+            }
+        }
+
+        holder.row.alpha = if (cur) 1f else 0.88f
+        holder.row.setOnClickListener { onSeek(line) }
+        holder.row.setOnLongClickListener {
+            onLongPress()
+            true
+        }
+    }
+
+    class VH(val row: LinearLayout, val main: TextView, val trans: TextView) : RecyclerView.ViewHolder(row)
+}

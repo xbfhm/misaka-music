@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ========== Namida 风格样式 ========== -->
+
+    <!-- 卡片默认样式 (Namida: 14dp 圆角, elevation 2) -->
+    <style name="Widget.Namida.CardView" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">14dp</item>
+        <item name="cardElevation">2dp</item>
+        <item name="contentPadding">0dp</item>
+    </style>
+
+    <!-- 图片圆角样式 -->
+    <style name="CircleImage">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Namida: 列表封面圆角 10dp -->
+    <style name="RoundedImage">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+
+    <style name="RoundedImageSmall">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <!-- Namida: 播放页封面圆角 14dp (与卡片一致) -->
+    <style name="CoverRounded14">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+
+    <style name="CoverRounded20">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="CoverRounded28">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <!-- 播放按钮样式 (Namida: 圆形, 白底) -->
+    <style name="NamidaPlayButton">
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:background">@drawable/bg_play_btn</item>
+        <item name="android:padding">18dp</item>
+        <item name="android:tint">@color/namida_pitch_black</item>
+    </style>
+
+    <!-- 控制按钮样式 (Namida: 无背景, 48dp) -->
+    <style name="NamidaControlButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/namida_text_primary</item>
+    </style>
+
+    <!-- 次要控制按钮 (较小, 较暗) -->
+    <style name="NamidaControlButtonSecondary">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/namida_text_secondary</item>
+    </style>
+
+    <!-- 全局 Activity 过渡动画 -->
+    <style name="WindowAnimationTransition">
+        <item name="android:activityOpenEnterAnimation">@anim/slide_in_right</item>
+        <item name="android:activityOpenExitAnimation">@anim/slide_out_left</item>
+        <item name="android:activityCloseEnterAnimation">@anim/slide_in_left</item>
+        <item name="android:activityCloseExitAnimation">@anim/slide_out_right</item>
+    </style>
+
+    <!-- 毛玻璃弹窗基础主题 (纯代码 GlassDialogs 使用) -->
+    <style name="GlassDialogStyle" parent="android:style/Theme.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.62</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:colorAccent">#FF6B8B</item>
+    </style>
+
+</resources>

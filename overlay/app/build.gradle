@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.xbfhm.misakamusic'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.xbfhm.misakamusic"
+        minSdk 23
+        targetSdk 34
+        versionCode 20
+        versionName "4.4.0"
+    }
+
+    // 固定密钥库: 保证每次构建(含 GitHub Actions)签名一致, 新版本可以直接覆盖安装,
+    // 不需要先卸载旧版本。密钥库随仓库一起分发, 仅用于个人项目。
+    //
+    // ★ 安全审查 v4.0.0: 口令支持环境变量覆盖 (MISAKA_STORE_PASS / MISAKA_KEY_PASS)。
+    //   这两个值本来就随仓库公开 (= 只用于「同一个 App 能覆盖升级」的个人签名,
+    //   不是发布到应用商店的正式签名), 但留着环境变量入口, 以后换密钥库时不必再改源码。
+    signingConfigs {
+        release {
+            storeFile file('misaka-release.jks')
+            storePassword System.getenv('MISAKA_STORE_PASS') ?: 'misaka2026'
+            keyAlias System.getenv('MISAKA_KEY_ALIAS') ?: 'misaka'
+            keyPassword System.getenv('MISAKA_KEY_PASS') ?: 'misaka2026'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            // debug 包也用同一个固定密钥签名, 这样 Actions 产出的 APK 可以直接升级安装
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    buildFeatures {
+        viewBinding true
+        buildConfig true
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.9.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    // Fragment + 下拉刷新
+    implementation 'androidx.fragment:fragment-ktx:1.6.2'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    // 播放 (Media3/ExoPlayer)
+    implementation 'androidx.media3:media3-exoplayer:1.3.1'
+    implementation 'androidx.media3:media3-common:1.3.1'
+    // 媒体通知/后台播放 (状态栏 + 灵动岛 + 锁屏控制)
+    implementation 'androidx.media3:media3-session:1.3.1'
+    // 网络 (网易云 API 加密请求)
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // 图片加载 (封面/头像)
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
+    // 封面取色 (动态主题背景)
+    implementation 'androidx.palette:palette-ktx:1.0.0'
+    // 二维码生成 (扫码登录)
+    implementation 'com.google.zxing:core:3.5.1'
+    // 协程
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+}
