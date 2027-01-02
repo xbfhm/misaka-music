@@ -6,7 +6,6 @@ import com.xbfhm.misakamusic.net.Device
 import com.xbfhm.misakamusic.net.GdApi
 import com.xbfhm.misakamusic.net.NeteaseApi
 import com.xbfhm.misakamusic.net.LoginChecker
-import com.xbfhm.misakamusic.net.PlayUrlCache
 import com.xbfhm.misakamusic.data.LocalPlaylistStore
 import com.xbfhm.misakamusic.data.ListenStatsStore
 import com.xbfhm.misakamusic.data.PlayHistoryStore
@@ -109,45 +108,15 @@ class App : Application() {
 
         // 5. 初始化播放引擎 (解析器返回带真实音质信息的 PlayUrlInfo)
         PlayerEngine.init(this)
-        // 音源模式: netease(网易云原始接口) / gdstudio(免费聚合多线路, 自动切换多通道)
-        // v4.6.1 免费音源重构: 多线路并发赛马 + 音频流完整性校验 (拦截 30s 试听) + 直链缓存 + 下一首预解析
-        fun fetchForSong(song: com.xbfhm.misakamusic.model.Song?, id: Long, source: String, quality: String): suspend () -> com.xbfhm.misakamusic.model.PlayUrlInfo? = {
-            if (source == "gdstudio" && song != null) {
-                com.xbfhm.misakamusic.net.FreeMusicResolver.resolve(this, song, quality)
-            } else {
-                // 官方接口优先; 遇到无版权灰歌或接口失败时自动走免费多线路兜底, 减少灰歌切歌失败
-                NeteaseApi.resolvePlayUrl(this, id) ?: song?.let {
-                    com.xbfhm.misakamusic.net.FreeMusicResolver.resolve(this, it, quality)
-                }
-            }
-        }
+        // 播放解析回退至 Actions run 40091895807 (v3.9.0):
+        // 官方源直接走 NeteaseApi.resolvePlayUrl, 免费源直接走 GdApi.resolvePlayUrl;
+        // 不跨源换歌、不加试听片段拦截、不做预解析缓存改写, 与当时版本播放行为完全一致。
         PlayerEngine.urlResolver = { id ->
-            val source = Session.playSource
-            val quality = Session.quality
-            val target = PlayerEngine.queue().firstOrNull { it.id == id }
-                ?: PlayerEngine.currentSong()?.takeIf { it.id == id }
-            val info = PlayUrlCache.resolve(source, quality, id, fetchForSong(target, id, source, quality))
-            if (info != null) {
-                // 当前曲目解析成功后, 悄悄把「下一首」的直链也解析好 -> 切歌接近秒开
-                runCatching {
-                    val q = PlayerEngine.queue()
-                    val cur = PlayerEngine.currentIndex
-                    val nextIdx = when {
-                        q.size <= 1 || cur !in q.indices -> -1
-                        PlayerEngine.mode == com.xbfhm.misakamusic.player.PlayMode.SHUFFLE -> -1
-                        PlayerEngine.mode == com.xbfhm.misakamusic.player.PlayMode.ORDER ->
-                            if (cur < q.lastIndex) cur + 1 else -1
-                        else -> (cur + 1) % q.size
-                    }
-                    if (nextIdx in q.indices && nextIdx != cur) {
-                        val ns = q[nextIdx]
-                        if (ns.id != id) {
-                            PlayUrlCache.prefetch(source, quality, ns.id, fetchForSong(ns, ns.id, source, quality))
-                        }
-                    }
-                }
+            if (Session.playSource == "gdstudio") {
+                GdApi.resolvePlayUrl(this, id, Session.quality)
+            } else {
+                NeteaseApi.resolvePlayUrl(this, id)
             }
-            info
         }
         PlayerEngine.scrobbleStartReporter = { songId, sourceId, durationSec ->
             val info = PlayerEngine.currentPlayInfo

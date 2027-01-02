@@ -3,13 +3,7 @@ package com.xbfhm.misakamusic.net
 import android.content.Context
 import com.xbfhm.misakamusic.model.PlayUrlInfo
 import com.xbfhm.misakamusic.util.Logger
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * GDStudio 开源聚合 API 客户端 (免费音源)
@@ -19,14 +13,6 @@ import java.util.concurrent.TimeUnit
  *      因此登录网易云拿到的歌单/我喜欢, 都能用这个免费源播放。
  *
  * 支持 source=netease / joox, 这里固定用 netease 以复用歌曲 ID。
- *
- * v4.6 解析提速:
- *  - 旧版按音质档次「串行」逐个试, 320 无资源时要等 320 返回/超时, 再等 192, 再等 128,
- *    最差情况是 3 次请求耗时相加 (十几秒);
- *  - 现改为所有档位「并发」探测, 再按 320→192→128 的优先级取第一个成功结果,
- *    总耗时约等于最慢那一次请求 (≈ 1 次 RTT);
- *  - 单次请求单独限制 9 秒超时, 避免某一个档位卡死拖住整首歌;
- *  - 直链结果再经 [PlayUrlCache] 缓存 + 下一首预解析, 重复播放 / 切歌基本秒开。
  */
 object GdApi {
 
@@ -35,15 +21,6 @@ object GdApi {
     private const val UA =
         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Chrome/124.0.0.0 Mobile Safari/537.36"
-
-    /** 复用同一连接池/线程池, 但把超时收紧到 9s: 单个档位卡住不会拖累整次解析 */
-    private val fastClient: OkHttpClient by lazy {
-        Http.client.newBuilder()
-            .callTimeout(9, TimeUnit.SECONDS)
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
-    }
 
     /**
      * 按 App 音质偏好映射到 GDStudio 的 br 参数。
@@ -65,56 +42,29 @@ object GdApi {
     }
 
     /**
-     * 解析可播放直链:
-     * 1) 并发探测所有候选档位, 按优先级取第一个非空结果;
-     * 2) 优先级高的档位先返回成功就立即取消其余探测 (不浪费流量);
-     * 3) 全部失败返回 null。
+     * 解析可播放直链, 按音质由高到低逐档尝试, 全部失败返回 null。
+     * 返回结果里带上真实的 br / size, 界面可以据此显示「实际音质」。
      */
-    suspend fun resolvePlayUrl(ctx: Context, id: Long, quality: String): PlayUrlInfo? = coroutineScope {
-        val start = System.currentTimeMillis()
-        val order = qualityOrder(quality)
-        val probes = order.map { br ->
-            async(Dispatchers.IO) {
-                try {
-                    fetchUrl(id, br, quality)
-                } catch (e: Exception) {
-                    Logger.log("GdApi", "获取直链失败 id=$id br=$br: ${e.message}")
-                    null
-                }
+    fun resolvePlayUrl(ctx: Context, id: Long, quality: String): PlayUrlInfo? {
+        for (br in qualityOrder(quality)) {
+            try {
+                val info = fetchUrl(id, br, quality)
+                if (info != null) return info
+            } catch (e: Exception) {
+                Logger.log("GdApi", "获取直链失败 id=$id br=$br: ${e.message}")
             }
         }
-        var found: PlayUrlInfo? = null
-        for (p in probes) {
-            val info = try {
-                p.await()
-            } catch (_: Exception) {
-                null
-            }
-            if (info != null) {
-                found = info
-                break
-            }
-        }
-        probes.forEach { it.cancel() }
-        val cost = System.currentTimeMillis() - start
-        if (found != null) {
-            Logger.log("GdApi", "免费源解析成功 id=$id br=${found.br} 档位=${found.level} 耗时=${cost}ms")
-        } else {
-            Logger.log("GdApi", "免费源无可用直链 id=$id (${cost}ms, 已并发尝试 $order)")
-        }
-        found
+        Logger.log("GdApi", "免费源无可用直链 id=$id")
+        return null
     }
 
     /** 单次请求: types=url&source=netease&id=xx&br=xx -> {"url":"...","br":320,"size":...} */
     private fun fetchUrl(id: Long, br: String, requested: String): PlayUrlInfo? {
         val url = "$BASE?types=url&source=netease&id=$id&br=$br"
-        val req = Request.Builder().url(url).header("User-Agent", UA).get().build()
-        val body = fastClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            resp.body?.string() ?: ""
-        }
+        val resp = Http.get(url, null, mapOf("User-Agent" to UA))
+        if (resp.httpCode != 200) return null
         val j = try {
-            JSONObject(body)
+            JSONObject(resp.body)
         } catch (_: Exception) {
             return null
         }
