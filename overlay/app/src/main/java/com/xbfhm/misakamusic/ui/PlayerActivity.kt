@@ -253,6 +253,8 @@ class PlayerActivity : BaseActivity() {
             inView.scaleY = 1f
             inView.translationY = 0f
             binding.bgCover.animate().alpha(0.42f).setDuration(1).start()
+            binding.bottomBridge.animate().cancel()
+            binding.bottomBridge.alpha = if (show) 1f else 0.72f
         } else {
             // 舞台交叉过渡: 唱片缩小淡出 + 歌词上浮放大淡入 (反向同理), 不再生硬闪切
             outView.animate().cancel()
@@ -289,6 +291,9 @@ class PlayerActivity : BaseActivity() {
 
             // 歌词舞台背景略压暗一点聚焦歌词, 切回唱片恢复通透模糊
             binding.bgCover.animate().alpha(if (show) 0.26f else 0.42f).setDuration(360L).start()
+            // 底部共用底衬与封面模糊同步平滑呼吸: 歌词态更明显承托歌词尾迹, 唱片态退淡保持通透
+            binding.bottomBridge.animate().cancel()
+            binding.bottomBridge.animate().alpha(if (show) 1f else 0.72f).setDuration(360L).start()
         }
         if (show) {
             needInitialLyricCenter = true

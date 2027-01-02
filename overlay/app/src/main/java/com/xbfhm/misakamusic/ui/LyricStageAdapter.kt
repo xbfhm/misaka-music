@@ -56,19 +56,16 @@ class LyricStageAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val line = lines[position]
         val cur = position == currentIndex
+        val dist = if (currentIndex < 0) 0 else kotlin.math.abs(position - currentIndex)
         holder.main.textSize = when {
-            translationMode == 2 -> if (cur) 22f else 17f
-            cur -> 21f
-            else -> 17f
+            translationMode == 2 -> if (cur) 22f else 16.5f
+            cur -> 21.5f
+            else -> 16.5f
         }
         holder.main.setTypeface(Typeface.DEFAULT, if (cur) Typeface.BOLD else Typeface.NORMAL)
-        holder.main.setTextColor(
-            when {
-                cur -> android.graphics.Color.WHITE
-                translationMode == 2 && line.translation.isBlank() -> android.graphics.Color.parseColor("#4DFFFFFF")
-                else -> android.graphics.Color.parseColor("#6EFFFFFF")
-            }
-        )
+        // 非当前行统一用纯白文字 + 按「离当前行的距离」衰减整行 alpha:
+        // 主歌词清晰聚焦, 上下行像涟漪一样逐级变淡, 配合容器边缘 alpha 渐隐自然融入底部进度条区域
+        holder.main.setTextColor(android.graphics.Color.WHITE)
 
         when (translationMode) {
             1 -> {
@@ -85,14 +82,21 @@ class LyricStageAdapter(
                     holder.trans.visibility = android.view.View.VISIBLE
                     holder.trans.text = line.translation
                     holder.trans.textSize = if (cur) 14f else 12.5f
-                    holder.trans.setTextColor(if (cur) android.graphics.Color.parseColor("#D9FFFFFF") else android.graphics.Color.parseColor("#4DFFFFFF"))
+                    holder.trans.setTextColor(if (cur) android.graphics.Color.parseColor("#E6FFFFFF") else android.graphics.Color.parseColor("#BFFFFFFF"))
                 } else {
                     holder.trans.visibility = android.view.View.GONE
                 }
             }
         }
 
-        holder.row.alpha = if (cur) 1f else 0.88f
+        holder.row.alpha = when {
+            cur -> 1f
+            translationMode == 2 && line.translation.isBlank() -> 0.22f
+            dist == 1 -> 0.66f
+            dist == 2 -> 0.46f
+            dist == 3 -> 0.34f
+            else -> 0.24f
+        }
         holder.row.setOnClickListener {
             val cb = onStageTap
             if (cb != null) cb() else onSeek(line)

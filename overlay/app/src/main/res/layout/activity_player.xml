@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 精简玻璃质感播放器:
      全屏封面动态模糊 + 黑胶唱片/居中歌词双舞台(交叉缩放淡入淡出切换) +
-     点唱片进歌词、点歌词回唱片 + 上下纯黑透明渐隐衔接下方控制区 +
+     点唱片进歌词、点歌词回唱片 + 歌词像素透明度渐隐(OuterTune FadingEdge)融入共用底部渐变底衬(衔接进度条) +
      底部只保留一颗精致毛玻璃「更多」胶囊(歌词模式/加歌单/定时/校准等收纳进菜单)。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -29,6 +29,15 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:alpha="0.14" />
+
+    <!-- 底部共用连续渐隐底衬: 从歌词区下方一路承托到歌名与进度条, 上下共用同一底色, 消除割裂感 -->
+    <View
+        android:id="@+id/bottomBridge"
+        android:layout_width="match_parent"
+        android:layout_height="430dp"
+        android:layout_gravity="bottom"
+        android:alpha="0.72"
+        android:background="@drawable/bg_player_bottom_bridge" />
 
     <LinearLayout
         android:id="@+id/contentRoot"
@@ -131,39 +140,22 @@
                 android:layout_height="match_parent"
                 android:visibility="gone">
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rvLyric"
+                <!-- 像素级 alpha 渐隐容器: 歌词文字自身上下渐隐, 直接溶解进下方共用底衬与进度条区域 -->
+                <com.xbfhm.misakamusic.ui.LyricFadeFrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:clipToPadding="false"
-                    android:overScrollMode="never"
-                    android:paddingStart="22dp"
-                    android:paddingTop="76dp"
-                    android:paddingEnd="22dp"
-                    android:paddingBottom="104dp" />
+                    android:layout_height="match_parent">
 
-                <!-- 上下纯黑透明渐变遮罩: 叠在封面模糊背景上自然消隐, 不出现灰条断层 -->
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="84dp"
-                    android:layout_gravity="top"
-                    android:background="@drawable/bg_lyric_fade_top" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="116dp"
-                    android:layout_gravity="bottom"
-                    android:background="@drawable/bg_lyric_fade_bottom" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:layout_marginBottom="10dp"
-                    android:alpha="0.34"
-                    android:text="轻点歌词回唱片 · 长按跳句"
-                    android:textColor="#FFFFFF"
-                    android:textSize="10.5sp" />
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvLyric"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:overScrollMode="never"
+                        android:paddingStart="24dp"
+                        android:paddingTop="72dp"
+                        android:paddingEnd="24dp"
+                        android:paddingBottom="88dp" />
+                </com.xbfhm.misakamusic.ui.LyricFadeFrameLayout>
             </FrameLayout>
         </FrameLayout>
 
