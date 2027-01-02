@@ -6,6 +6,7 @@ import com.xbfhm.misakamusic.net.Device
 import com.xbfhm.misakamusic.net.GdApi
 import com.xbfhm.misakamusic.net.NeteaseApi
 import com.xbfhm.misakamusic.net.LoginChecker
+import com.xbfhm.misakamusic.net.PlayUrlCache
 import com.xbfhm.misakamusic.data.LocalPlaylistStore
 import com.xbfhm.misakamusic.data.ListenStatsStore
 import com.xbfhm.misakamusic.data.PlayHistoryStore
@@ -109,12 +110,39 @@ class App : Application() {
         // 5. 初始化播放引擎 (解析器返回带真实音质信息的 PlayUrlInfo)
         PlayerEngine.init(this)
         // 默认播放源: netease(网易云原始接口) / gdstudio(免费聚合接口, 直接复用网易云歌曲ID)
-        PlayerEngine.urlResolver = { id ->
-            if (Session.playSource == "gdstudio") {
-                GdApi.resolvePlayUrl(this, id, Session.quality)
+        // v4.6 解析提速: 统一走 PlayUrlCache (8 分钟直链缓存 + single-flight + 下一首后台预解析)
+        fun fetchRaw(id: Long, source: String, quality: String): suspend () -> com.xbfhm.misakamusic.model.PlayUrlInfo? = {
+            if (source == "gdstudio") {
+                GdApi.resolvePlayUrl(this, id, quality)
             } else {
                 NeteaseApi.resolvePlayUrl(this, id)
             }
+        }
+        PlayerEngine.urlResolver = { id ->
+            val source = Session.playSource
+            val quality = Session.quality
+            val info = PlayUrlCache.resolve(source, quality, id, fetchRaw(id, source, quality))
+            if (info != null) {
+                // 当前曲目解析成功后, 悄悄把「下一首」的直链也解析好 -> 切歌接近秒开
+                runCatching {
+                    val q = PlayerEngine.queue()
+                    val cur = PlayerEngine.currentIndex
+                    val nextIdx = when {
+                        q.size <= 1 || cur !in q.indices -> -1
+                        PlayerEngine.mode == com.xbfhm.misakamusic.player.PlayMode.SHUFFLE -> -1
+                        PlayerEngine.mode == com.xbfhm.misakamusic.player.PlayMode.ORDER ->
+                            if (cur < q.lastIndex) cur + 1 else -1
+                        else -> (cur + 1) % q.size
+                    }
+                    if (nextIdx in q.indices && nextIdx != cur) {
+                        val nid = q[nextIdx].id
+                        if (nid != id) {
+                            PlayUrlCache.prefetch(source, quality, nid, fetchRaw(nid, source, quality))
+                        }
+                    }
+                }
+            }
+            info
         }
         PlayerEngine.scrobbleStartReporter = { songId, sourceId, durationSec ->
             val info = PlayerEngine.currentPlayInfo
